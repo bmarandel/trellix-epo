@@ -35,3 +35,5 @@ __pycache__/
 /install
 /make
 /publish
+# Private history of the work, next to TODO.md.
+/DONE.md
