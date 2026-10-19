@@ -1,0 +1,110 @@
+<list id="1">
+  <query id="2">
+    <dictionary id="3"/>
+    <name>Inactive Agents</name>
+    <description>Trellix Agents that have not communicated with the Trellix ePO server in the last 30 days.</description>
+    <target>EPOLeafNode</target>
+    <table-uri>query:table?orion.table.columns=EPOLeafNode.NodeName%3AEPOComputerProperties.IPV6%3AEPOComputerProperties.UserName%3AEPOLeafNode.LastUpdate&amp;orion.table.order=az&amp;orion.table.order.by=EPOLeafNode.NodeName%3AEPOComputerProperties.IPV6%3AEPOComputerProperties.UserName%3AEPOLeafNode.LastUpdate</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=%28+where+%28+and+%28+olderThan+EPOLeafNode.LastUpdate+2592000000++%29+%28+eq+EPOLeafNode.ManagedState+1++%29+%29+%29</condition-uri>
+    <summary-uri>query:summary?orion.query.type=table.table&amp;orion.sum.query=false</summary-uri>
+  </query>
+  <query id="4">
+    <dictionary id="5"/>
+    <name>Systems per Agent Handler</name>
+    <description>Displays a pie chart of managed systems each slice representing an Agent Handler.</description>
+    <target>EPOLeafNode</target>
+    <table-uri>query:table?orion.table.columns=EPOLeafNode.NodeName%3AEPOAgentHandlers.DNSName%3AEPOAgentHandlers.LastKnownTCPIP%3AEPOLeafNode.LastUpdate%3AEPOProdPropsView_EPOAGENT.productversion&amp;orion.table.order=az&amp;orion.table.order.by=EPOLeafNode.NodeName%3AEPOAgentHandlers.DNSName%3AEPOAgentHandlers.LastKnownTCPIP%3AEPOLeafNode.LastUpdate%3AEPOProdPropsView_EPOAGENT.productversion</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=%28+where+%28+eq+EPOLeafNode.ManagedState+1++%29+%29</condition-uri>
+    <summary-uri>query:summary?orion.sum.query=true&amp;orion.query.type=pie.pie&amp;show.percentage=&amp;orion.sum.group.by=EPOAgentHandlers.DNSName&amp;orion.sum.order=desc&amp;orion.sum.limit.count=10&amp;orion.show.other=true&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+  <query id="6">
+    <dictionary id="7"/>
+    <name>Agent Handler Status</name>
+    <description>Agent Handler communication status within the last hour.</description>
+    <target>EPOAgentHandlers</target>
+    <table-uri>query:table?orion.table.columns=EPOAgentHandlers.DNSName%3AEPOAgentHandlers.LastUpdate&amp;orion.table.order=az&amp;orion.table.order.by=EPOAgentHandlers.DNSName%3AEPOAgentHandlers.LastUpdate</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=</condition-uri>
+    <summary-uri>query:summary?bool.red.text=nonCompliant&amp;orion.sum.query=true&amp;bool.green.text=compliant&amp;orion.query.type=pie.bool&amp;bool.green.criteria=%28+where+%28+newerThan+EPOAgentHandlers.LastUpdate+3600000++%29+%29&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+  <query id="8">
+    <dictionary id="9"/>
+    <name>Agent Versions Summary</name>
+    <description>Displays a pie chart of installed agents by version number on managed systems. Slice sizes indicate the relative number of agents of each version in the environment. Click any slice to view or take actions on those systems.</description>
+    <target>EPOLeafNode</target>
+    <table-uri>query:table?orion.table.columns=EPOLeafNode.NodeName%3AEPOComputerProperties.UserName%3AEPOProdPropsView_EPOAGENT.productversion%3AEPOComputerProperties.IPV6%3AEPOComputerProperties.DomainName%3AEPOComputerProperties.OSVersion%3AEPOComputerProperties.OSType%3AEPOLeafNode.LastUpdate&amp;orion.table.order=az&amp;orion.table.order.by=EPOLeafNode.NodeName%3AEPOComputerProperties.UserName%3AEPOProdPropsView_EPOAGENT.productversion%3AEPOComputerProperties.IPV6%3AEPOComputerProperties.DomainName%3AEPOComputerProperties.OSVersion%3AEPOComputerProperties.OSType%3AEPOLeafNode.LastUpdate</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=</condition-uri>
+    <summary-uri>query:summary?orion.sum.query=true&amp;pie.slice.title=EPOProdPropsView_EPOAGENT.productversion&amp;orion.query.type=pie.pie&amp;pie.count.title=Computers&amp;show.percentage=false&amp;orion.sum.group.by=EPOProdPropsView_EPOAGENT.productversion&amp;orion.sum.order=desc&amp;orion.sum.limit.count=360&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+  <query id="10">
+    <dictionary id="11"/>
+    <name>Agent Communication Summary</name>
+    <description>Displays a pie chart of managed systems indicating whether the agents have communicated with the ePO server within the past day. Click either slice to view or take actions on those systems.</description>
+    <target>EPOLeafNode</target>
+    <table-uri>query:table?orion.table.columns=EPOLeafNode.NodeName%3AEPOComputerProperties.UserName%3AEPOProdPropsView_EPOAGENT.productversion%3AEPOComputerProperties.IPV6%3AEPOComputerProperties.DomainName%3AEPOComputerProperties.OSVersion%3AEPOComputerProperties.OSType%3AEPOLeafNode.LastUpdate&amp;orion.table.order=az&amp;orion.table.order.by=EPOLeafNode.NodeName%3AEPOComputerProperties.UserName%3AEPOProdPropsView_EPOAGENT.productversion%3AEPOComputerProperties.IPV6%3AEPOComputerProperties.DomainName%3AEPOComputerProperties.OSVersion%3AEPOComputerProperties.OSType%3AEPOLeafNode.LastUpdate</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=</condition-uri>
+    <summary-uri>query:summary?bool.red.text=agent.comm.nonCompliant&amp;orion.sum.query=true&amp;bool.green.text=agent.comm.compliant&amp;orion.query.type=pie.bool&amp;bool.show.criteria=false&amp;bool.green.criteria=%28+where+%28+and+%28+newerThan+EPOLeafNode.LastUpdate+86400000++%29+%28+version_ge+EPOProdPropsView_EPOAGENT.productversion+%221%22+%29+%29+%29&amp;show.percentage=false&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+  <query id="12">
+    <dictionary id="13"/>
+    <name>Managed Nodes Having Point Product Policy Enforcement Failures</name>
+    <description>Displays a single group bar chart showing all managed nodes where policy enforcement is failing for at least one of the point products.</description>
+    <target>EPOProductEvents</target>
+    <table-uri>query:table?orion.table.columns=EPOProductEvents.HostName%3AEPOSoftwareView.SoftwareName%3AEPOProductEvents.TVDEventID%3AEPOProductEvents.Error%3AEPOProductEvents.InitiatorID&amp;orion.table.order=az&amp;orion.table.order.by=EPOProductEvents.HostName%3AEPOSoftwareView.SoftwareName%3AEPOProductEvents.TVDEventID%3AEPOProductEvents.Error%3AEPOProductEvents.InitiatorID</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=%28+where+%28+and+%28+eq+MAEnforcementStatusView.pestatus+0++%29+%28+eq+EPOProductEvents.TVDEventID+2422++%29+%29+%29</condition-uri>
+    <summary-uri>query:summary?orion.sum.query=true&amp;orion.query.type=bar.bar&amp;orion.sum.group.by=EPOProductEvents.DetectedUTC&amp;orion.sum.time.cols=true&amp;orion.sum.time.unit=year&amp;orion.sum.order=oldest&amp;orion.sum.limit.count=200&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+  <query id="14">
+    <dictionary id="15"/>
+    <name>Managed Nodes Having Point Product Property Collection Failures</name>
+    <description>Displays a single group bar chart showing all managed nodes where property collection is failing for at least one of the point products.</description>
+    <target>EPOProductEvents</target>
+    <table-uri>query:table?orion.table.columns=EPOProductEvents.HostName%3AEPOSoftwareView.SoftwareName%3AEPOProductEvents.TVDEventID%3AEPOProductEvents.Error%3AEPOProductEvents.InitiatorID&amp;orion.table.order=az&amp;orion.table.order.by=EPOProductEvents.HostName%3AEPOSoftwareView.SoftwareName%3AEPOProductEvents.TVDEventID%3AEPOProductEvents.Error%3AEPOProductEvents.InitiatorID</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=%28+where+%28+and+%28+eq+MAEnforcementStatusView.pcstatus+0++%29+%28+eq+EPOProductEvents.TVDEventID+2427++%29+%29+%29</condition-uri>
+    <summary-uri>query:summary?orion.sum.query=true&amp;orion.query.type=bar.bar&amp;orion.sum.group.by=EPOProductEvents.DetectedUTC&amp;orion.sum.time.cols=true&amp;orion.sum.time.unit=year&amp;orion.sum.order=oldest&amp;orion.sum.limit.count=200&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+  <query id="16">
+    <dictionary id="17"/>
+    <name>Product Deployment Incompatibility Summary within 24 hours</name>
+    <description>Displays a bar chart of product incompatibility errors of all product deployments in last 24 hours</description>
+    <target>EPOProductEvents</target>
+    <table-uri>query:table?orion.table.columns=EPOSoftwareView.SoftwareName%3AEPOProductEvents.version%3AEPOProductEvents.Error%3AEPOLeafNode.NodeName&amp;orion.table.order=az&amp;orion.table.order.by=EPOSoftwareView.SoftwareName%3AEPOProductEvents.version%3AEPOProductEvents.Error%3AEPOLeafNode.NodeName</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=%28+where+%28+and+%28+or+%28+eq+EPOProductEvents.Error+36++%29+%28+eq+EPOProductEvents.Error+34++%29+%28+eq+EPOProductEvents.Error+35++%29+%29+%28+newerThan+EPOProductEvents.ReceivedUTC+86400000++%29+%28+version_neq+EPOProductEvents.version+%220%22+%29+%28+not_isBlank+EPOLeafNode.NodeName+%29+%29+%29</condition-uri>
+    <summary-uri>query:summary?orion.sum.query=true&amp;orion.query.type=bar.groupedbar&amp;orion.sum.group.by=EPOSoftwareView.SoftwareName%3AEPOProductEvents.Error&amp;orion.sum.order=desc%3Adesc&amp;orion.sum.limit.count=100%3A100&amp;orion.sum.aggregation=distinct&amp;orion.sum.aggregation.column=EPOProductEvents.AgentGUID&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+  <query id="18">
+    <dictionary id="19"/>
+    <name>Product Deployment Incompatibility Summary within 7 days</name>
+    <description>Displays a bar chart of product incompatibility errors of all product deployments in last 7 days</description>
+    <target>EPOProductEvents</target>
+    <table-uri>query:table?orion.table.columns=EPOSoftwareView.SoftwareName%3AEPOProductEvents.version%3AEPOProductEvents.Error%3AEPOLeafNode.NodeName&amp;orion.table.order=az&amp;orion.table.order.by=EPOSoftwareView.SoftwareName%3AEPOProductEvents.version%3AEPOProductEvents.Error%3AEPOLeafNode.NodeName</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=%28+where+%28+and+%28+or+%28+eq+EPOProductEvents.Error+36++%29+%28+eq+EPOProductEvents.Error+34++%29+%28+eq+EPOProductEvents.Error+35++%29+%29+%28+newerThan+EPOProductEvents.ReceivedUTC+604800000++%29+%28+version_neq+EPOProductEvents.version+%220%22+%29+%28+not_isBlank+EPOLeafNode.NodeName+%29+%29+%29</condition-uri>
+    <summary-uri>query:summary?orion.sum.query=true&amp;orion.query.type=bar.groupedbar&amp;orion.sum.group.by=EPOSoftwareView.SoftwareName%3AEPOProductEvents.Error&amp;orion.sum.order=desc%3Adesc&amp;orion.sum.limit.count=100%3A100&amp;orion.sum.aggregation=distinct&amp;orion.sum.aggregation.column=EPOProductEvents.AgentGUID&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+  <query id="20">
+    <dictionary id="21"/>
+    <name>Reboot pending</name>
+    <description>Reboot pending data for the managed systems.</description>
+    <target>EPOLeafNode</target>
+    <table-uri>query:table?orion.table.columns=EPOLeafNode.LastUpdate%3AEPOLeafNode.NodeName%3AMARebootPendingView.RebootRequired&amp;orion.table.order=az&amp;orion.table.order.by=EPOLeafNode.LastUpdate%3AEPOLeafNode.NodeName%3AMARebootPendingView.RebootRequired</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=%28+where+%28+eq+EPOLeafNode.ManagedState+1++%29+%29</condition-uri>
+    <summary-uri>query:summary?bool.red.text=Yes&amp;orion.sum.query=true&amp;bool.green.text=No&amp;orion.query.type=pie.bool&amp;bool.show.criteria=false&amp;bool.green.criteria=%28+where+%28+eq+MARebootPendingView.RebootRequired+%22No%22+%29+%29&amp;show.percentage=true&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+  <query id="22">
+    <dictionary id="23"/>
+    <name>Repository Usage Based On DAT and Engine Pulling</name>
+    <description>Displays the amount of DAT and Engine pulling per repository. This query can help identify overloaded repositories that are causing bandwidth issues and necessary repository configuration improvements in policy.</description>
+    <target>EPOProductEvents</target>
+    <table-uri>query:table?orion.table.columns=EPOProductEvents.TVDEventID%3AEPOProductEvents.TVDSeverity%3AEPOSoftwareView.SoftwareName%3AEPOProductEvents.version&amp;orion.table.order=az&amp;orion.table.order.by=EPOProductEvents.TVDEventID%3AEPOProductEvents.TVDSeverity%3AEPOSoftwareView.SoftwareName%3AEPOProductEvents.version</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=%28+where+%28+or+%28+eq+EPOProductEvents.Type+%22DAT%22+%29+%28+eq+EPOProductEvents.Type+%22Engine%22+%29+%29+%29</condition-uri>
+    <summary-uri>query:summary?orion.sum.query=true&amp;orion.query.type=bar.stackedbar&amp;orion.sum.group.by=EPOProductEvents.SiteName%3AEPOProductEvents.Type&amp;orion.sum.order=az%3Aaz&amp;orion.sum.limit.count=100%3A100&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+  <query id="24">
+    <dictionary id="25"/>
+    <name>Repositories and Percentage Utilization</name>
+    <description>Displays a pie chart indicating percentage utilization per repository. This query can help identify overloaded repositories that are causing bandwidth issues and necessary repository configuration improvements in policy.</description>
+    <target>EPOProductEvents</target>
+    <table-uri>query:table?orion.table.columns=EPOProductEvents.TVDEventID%3AEPOProductEvents.TVDSeverity%3AEPOSoftwareView.SoftwareName%3AEPOProductEvents.version&amp;orion.table.order=az&amp;orion.table.order.by=EPOProductEvents.TVDEventID%3AEPOProductEvents.TVDSeverity%3AEPOSoftwareView.SoftwareName%3AEPOProductEvents.version</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=%28+where+%28+and+%28+and+%28+ne+EPOProductEvents.Type+%22Plugin%22+%29+%28+ne+EPOProductEvents.Type+%22Uninstall%22+%29+%29+%28+eq+EPOProductEvents.Error+0++%29+%28+not_isBlank+EPOProductEvents.SiteName+%29+%29+%29</condition-uri>
+    <summary-uri>query:summary?orion.sum.query=true&amp;orion.query.type=pie.pie&amp;show.percentage=true&amp;orion.sum.group.by=EPOProductEvents.SiteName&amp;orion.sum.order=desc&amp;orion.sum.limit.count=360&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+</list>

@@ -1,0 +1,65 @@
+<list id="1">
+  <query id="2">
+    <dictionary id="3"/>
+    <name>PCI DSS Requirement 10.3.1: 	User Report Detail  - Rolling 90 Days </name>
+    <description>PCI DSS Section 10.3.1 - Displays the detail of changes grouped by user. </description>
+    <target>SCOR_EVENTS</target>
+    <table-uri>query:table?orion.table.columns=SCOR_EVENTS.DETECTEDUTC%3ASCOR_EVENTS.HOST_NAME%3ASCOR_EVENTS.EVT_ORIG_USER_NAME%3ASCOR_EVENTS.EVT_DISPLAY_KEY%3ASCOR_EVENTS.EVT_PROG_NAME%3ASCOR_EVENTS.EVT_OBJECT&amp;orion.table.order=asc&amp;orion.table.order.by=SCOR_EVENTS.DETECTEDUTC</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=%28+where+%28+and+%28+newerThan+SCOR_EVENTS.DETECTEDUTC+7776000000++%29+%28+or+%28+startsWith+SCOR_EVENTS.EVT_NAME+%22FILE_CREATED%22+%29+%28+eq+SCOR_EVENTS.EVT_NAME+%22FILE_READ_UPDATE%22+%29+%28+startsWith+SCOR_EVENTS.EVT_NAME+%22FILE_DELETED%22+%29+%28+startsWith+SCOR_EVENTS.EVT_NAME+%22FILE_MODIFIED%22+%29+%28+startsWith+SCOR_EVENTS.EVT_NAME+%22FILE_RENAMED%22+%29+%28+startsWith+SCOR_EVENTS.EVT_NAME+%22FILE_ATTR_CLEAR%22+%29+%28+startsWith+SCOR_EVENTS.EVT_NAME+%22FILE_ATTR_SET%22+%29+%28+startsWith+SCOR_EVENTS.EVT_NAME+%22FILE_ATTR_MODIFIED%22+%29+%28+startsWith+SCOR_EVENTS.EVT_NAME+%22ACL_MODIFIED%22+%29+%28+startsWith+SCOR_EVENTS.EVT_NAME+%22STREAM_ATTR_CLEAR%22+%29+%28+startsWith+SCOR_EVENTS.EVT_NAME+%22STREAM_ATTR_MODIFIED%22+%29+%28+startsWith+SCOR_EVENTS.EVT_NAME+%22STREAM_ATTR_SET%22+%29+%28+startsWith+SCOR_EVENTS.EVT_NAME+%22STREAM_CREATED%22+%29+%28+startsWith+SCOR_EVENTS.EVT_NAME+%22STREAM_DELETED%22+%29+%28+startsWith+SCOR_EVENTS.EVT_NAME+%22STREAM_MODIFIED%22+%29+%28+startsWith+SCOR_EVENTS.EVT_NAME+%22REG_KEY_CREATED%22+%29+%28+startsWith+SCOR_EVENTS.EVT_NAME+%22REG_KEY_DELETED%22+%29+%28+startsWith+SCOR_EVENTS.EVT_NAME+%22REG_VALUE_DELETED%22+%29+%28+startsWith+SCOR_EVENTS.EVT_NAME+%22REG_VALUE_MODIFIED%22+%29+%29+%28+not_isBlank+SCOR_EVENTS.EVT_PROG_NAME+%29+%28+not_isBlank+SCOR_EVENTS.EVT_ORIG_USER_NAME+%29+%29+%29</condition-uri>
+    <summary-uri>query:summary?orion.query.type=summary.topn&amp;orion.sum.query=true&amp;orion.sum.group.by=SCOR_EVENTS.EVT_ORIG_USER_NAME&amp;orion.sum.order=desc&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+  <query id="4">
+    <dictionary id="5"/>
+    <name>Endpoint Security: Top Threats in the Last 48 Hours</name>
+    <description>This report lists the Top Threats in the Last 48 Hours</description>
+    <target>EPOEvents</target>
+    <table-uri>query:table?orion.table.columns=EPOEvents.DetectedUTC%3AEPOEventFilterDesc.Name%3AEPOEvents.ThreatCategory%3AEPOEvents.ThreatType%3AEPOEvents.ThreatName%3AEPExtendedEvent.AttackVectorType%3AEPOEvents.AnalyzerDetectionMethod&amp;orion.table.order.by=EPOEvents.DetectedUTC%3AEPOEventFilterDesc.Name%3AEPOEvents.ThreatCategory%3AEPOEvents.ThreatType%3AEPOEvents.ThreatName%3AEPExtendedEvent.AttackVectorType%3AEPOEvents.AnalyzerDetectionMethod&amp;orion.table.order=az&amp;amp%3Borion.table.order.by=EPOEvents.DetectedUTC%3AEPOEventFilterDesc.Name%3AEPOEvents.ThreatCategory%3AEPOEvents.ThreatType%3AEPOEvents.ThreatName%3AEPExtendedEvent.AttackVectorType%3AEPOEvents.AnalyzerDetectionMethod&amp;amp%3Borion.table.order=az</table-uri>
+    <condition-uri>query:condition?orion.requied.sexp=%28+where+%28+newerThan+EPOEvents.DetectedUTC+172800000++%29+%29&amp;orion.condition.sexp=%28+where+%28+and+%28+ne+EPOEvents.ThreatEventID+34928++%29+%28+ne+EPOEvents.ThreatName+%22_%22+%29+%28+or+%28+eq+EPOEvents.AnalyzerName+%22McAfee+Endpoint+Security%22+%29+%28+eq+EPOEvents.AnalyzerName+%22Trellix+Endpoint+Security%22+%29+%29+%29+%29</condition-uri>
+    <summary-uri>query:summary?orion.sum.query=true&amp;orion.query.type=line.multiline&amp;orion.sum.group.by=EPOEvents.ThreatName%3AEPOEvents.DetectedUTC&amp;orion.sum.order=desc%3Aoldest&amp;orion.sum.limit.count=5&amp;orion.sum.line.count=50&amp;orion.sum.time.cols=%3Atrue&amp;orion.sum.time.unit=%3Ahour&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+  <query id="6">
+    <dictionary id="7"/>
+    <name>Endpoint Security Firewall: Events in the last 24 hours</name>
+    <description>The number of firewall events in the last twenty-four hours.</description>
+    <target>EPOEvents</target>
+    <table-uri>query:table?orion.table.columns=EPOEvents.ThreatCategory%3AEPOEvents.ThreatType%3AEPOEvents.TargetUserName%3AEPOEvents.TargetHostName%3AEPOEvents.AnalyzerIPV6%3AEPOEvents.ThreatName%3AEPOLeafNode.Tags%3AEPOEvents.AnalyzerName%3AEPOEvents.AnalyzerVersion%3AEPOEvents.AnalyzerDATVersion%3AEPOEvents.AnalyzerEngineVersion%3AEPOEvents.DetectedUTC&amp;orion.table.order=az&amp;orion.table.order.by=EPOEvents.ThreatCategory%3AEPOEvents.ThreatType%3AEPOEvents.TargetUserName%3AEPOEvents.TargetHostName%3AEPOEvents.AnalyzerIPV6%3AEPOEvents.ThreatName%3AEPOLeafNode.Tags%3AEPOEvents.AnalyzerName%3AEPOEvents.AnalyzerVersion%3AEPOEvents.AnalyzerDATVersion%3AEPOEvents.AnalyzerEngineVersion%3AEPOLeafNode.LastUpdate</table-uri>
+    <condition-uri>query:condition?orion.requied.sexp=%28+where+%28+newerThan+EPOEvents.DetectedUTC+86400000++%29+%29&amp;orion.condition.sexp=%28+where+%28+and+%28+or+%28+eq+EPOEvents.AnalyzerName+%22Trellix+Endpoint+Security%22+%29+%28+eq+EPOEvents.AnalyzerName+%22McAfee+Endpoint+Security%22+%29+%29+%28+in+EPOEvents.ThreatEventID+35000++35001++35002++%29+%28+eq+EPOEvents.AnalyzerDetectionMethod+%22Firewall%22+%29+%29+%29&amp;orion.required.sexp=%28+where+%28+newerThan+EPOEvents.DetectedUTC+86400000++%29+%29</condition-uri>
+    <summary-uri>query:summary?orion.sum.query=true&amp;orion.query.type=line.line&amp;orion.sum.group.by=EPOEvents.DetectedUTC&amp;orion.sum.time.cols=true&amp;orion.sum.time.unit=hour&amp;orion.sum.order=oldest&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+  <query id="8">
+    <dictionary id="9"/>
+    <name>Distributed Repository Status</name>
+    <description>Displays a Boolean pie chart of your distributed repositories, divided according to whether their last replication was successful.</description>
+    <target>EPORepositoryStatus</target>
+    <table-uri>query:table?orion.table.columns=EPORepositoryStatus.name%3AEPORepositoryStatus.type%3AEPORepositoryStatus.status%3AEPORepositoryStatus.lastreplication&amp;orion.table.order=az&amp;orion.table.order.by=EPORepositoryStatus.name%3AEPORepositoryStatus.type%3AEPORepositoryStatus.status</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=%28+where+%28+eq+EPORepositoryStatus.type+3++%29+%29</condition-uri>
+    <summary-uri>query:summary?bool.red.text=failure&amp;orion.query.type=pie.bool&amp;bool.green.text=success&amp;bool.green.criteria=%28+where+%28+eq+EPORepositoryStatus.status+3++%29+%29&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+  <query id="10">
+    <dictionary id="11"/>
+    <name>Most Active Files&apos; Parents of Unknown Files with priority</name>
+    <description>Find the most active Files&apos; Parents of Unknown Files from last month.</description>
+    <target>TieServerSchema.fileJoined</target>
+    <table-uri>query:table?orion.table.columns=fileJoined.sha1%3AfileJoined.company_name%3AfileJoined.product_name%3AfileJoined.cert_subject%3AfileJoined.composite_reputation%3Afile_rep_enterprise.trust_level%3Aassociated_certificate_rep_enterprise.trust_level%3AfileJoined.localrep_latest%3Aassociated_certificate_rep_gti.trust_level%3Afile_rep_gti.trust_level%3Afile_rep_atd.trust_level%3Afile_rep_mwg.trust_level&amp;orion.table.order=az&amp;orion.table.order.by=fileJoined.sha1%3AfileJoined.company_name%3AfileJoined.product_name%3AfileJoined.cert_subject%3AfileJoined.composite_reputation%3Afile_rep_enterprise.trust_level%3Aassociated_certificate_rep_enterprise.trust_level%3AfileJoined.localrep_latest%3Aassociated_certificate_rep_gti.trust_level%3Afile_rep_gti.trust_level%3Afile_rep_atd.trust_level%3Afile_rep_mwg.trust_level</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=%28+where+%28+and+%28+eq+fileJoined.composite_reputation+50++%29+%28+newerThan+fileJoined.create_date+2592000000++%29+%28+gt+fileJoined.priority+0++%29+%28+not_isBlank+file_parent.parent_sha1+%29+%29+%29</condition-uri>
+    <summary-uri>query:summary?orion.sum.query=true&amp;orion.query.type=summary.topn&amp;orion.sum.group.by=file_parent.parent_sha1&amp;orion.sum.order=desc&amp;orion.sum.limit.count=10&amp;orion.sum.aggregation=count%3Asum%3Amax%3Asum&amp;orion.sum.aggregation.column=%3AfileJoined.localrep_count%3AfileJoined.ent_count%3AfileJoined.ent_count&amp;orion.sum.aggregation.showTotal=true%3Afalse%3A%3Afalse</summary-uri>
+  </query>
+  <query id="12">
+    <dictionary id="13"/>
+    <name>Unsigned Unknown Files</name>
+    <description>Find unknown files that are not signed from last month.</description>
+    <target>TieServerSchema.fileJoined</target>
+    <table-uri>query:table?orion.table.columns=fileJoined.sha1%3AfileJoined.company_name%3AfileJoined.product_name%3AfileJoined.cert_subject%3AfileJoined.composite_reputation%3AfileJoined.latest_rule_id%3AfileJoined.ent_count%3AfileJoined.create_date%3AfileJoined.last_access_date&amp;orion.table.order=az&amp;orion.table.order.by=fileJoined.sha1%3AfileJoined.company_name%3AfileJoined.product_name%3AfileJoined.cert_subject%3AfileJoined.composite_reputation%3AfileJoined.latest_rule_id%3AfileJoined.ent_count%3AfileJoined.create_date%3AfileJoined.last_access_date</table-uri>
+    <condition-uri>query:condition?orion.requied.sexp=%28+where+%28+newerThan+fileJoined.create_date+2592000000++%29+%29&amp;orion.condition.sexp=%28+where+%28+and+%28+or+%28+eq+fileJoined.composite_reputation+50++%29+%28+eq+fileJoined.composite_reputation+0++%29+%29+%28+isBlank+fileJoined.cert_sha1+%29+%29+%29+gt+fileJoined.ent_count+0++%29+%29+%29</condition-uri>
+    <summary-uri>query:summary?orion.sum.query=true&amp;orion.query.type=line.line&amp;orion.sum.group.by=fileJoined.create_date&amp;orion.sum.time.cols=true&amp;orion.sum.time.unit=day&amp;orion.sum.order=oldest&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+  <query id="14">
+    <dictionary id="15"/>
+    <name>Systems by Migration Status</name>
+    <description>The chart gives a graphical representation of the migration status of the systems.</description>
+    <target>EPOMVISIONMigrationSystemsStatus</target>
+    <table-uri>query:table?orion.table.columns=EPOLeafNode.NodeName%3AEPOMVISIONMigrationSystemsStatus.Status%3AEPOMVISIONMigrationSystemsStatus.MigratedTime&amp;orion.table.order=az&amp;orion.table.order.by=EPOMVISIONMigrationSystemsStatus.Status</table-uri>
+    <condition-uri>query:condition</condition-uri>
+    <summary-uri>query:summary?orion.sum.query=true&amp;orion.query.type=pie.pie&amp;show.percentage=false&amp;orion.sum.group.by=EPOMVISIONMigrationSystemsStatus.Status&amp;orion.sum.order=desc&amp;orion.sum.limit.count=500&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+</list>

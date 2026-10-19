@@ -541,6 +541,42 @@ epo.queries.run('Inactive Agents')                     # a saved query, its own 
   `is_blank`, `newer_than`, `older_than`, `and_`, `or_`, `not_`), the others
   are written with `Condition(operator, column, *values)`.
 
+#### Saved query definitions
+
+`QueryDefinitionList` reads the file of the console export (Queries &
+Reports > Actions > Export Definitions) and writes a file for its import
+(Actions > Import Definitions): a read file is written back byte for byte.
+A `QueryDefinition` gives its columns, sort, condition, display and
+grouping, and its table view as a `Query` to run with the Web API.
+
+```python
+from trellix_epo import EPOClient, QueryDefinition, QueryDefinitionList
+from trellix_epo.squid import older_than
+
+epo = EPOClient.from_environment()
+queries = QueryDefinitionList.load_from_file('Agent_Management_Queries.xml')
+query = queries.get('Systems per Agent Handler')
+query.display, query.group_by        # ('Pie Chart', ['EPOAgentHandlers.DNSName'])
+epo.queries.run(query.to_query())    # the rows of its table view
+print(queries.to_markdown('Agent Management'))
+
+new = QueryDefinitionList()
+new.add(QueryDefinition('Inactive servers', 'EPOLeafNode',
+                        ['NodeName', 'EPOComputerProperties.OSType', 'LastUpdate'],
+                        older_than('LastUpdate', days=30), sort_columns=['NodeName']))
+new.check_server(epo)                # unknown tables or columns (core.listTables)
+new.save_to_file('inactive_servers.xml')
+```
+
+- The file has no query group and no sharing: the console asks for them at
+  the import.
+- A condition is written as the console does (`( where ( eq
+  EPOLeafNode.ManagedState 1  ) )`); `where()` gives the compact SQUID of
+  `core.executeQuery`, the condition the console doesn't let change
+  (`orion.requied.sexp`) included.
+- New queries are displayed as a table; the chart parameters of a read
+  query are kept (`query.summary`).
+
 ### Server tasks
 
 `epo.server_tasks` lists the server tasks (`ServerTask`: name, schedule

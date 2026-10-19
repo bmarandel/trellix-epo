@@ -94,6 +94,49 @@ class SquidString(str):
         return 'SquidString({})'.format(str.__repr__(self))
 
 
+def squid_format(tree):
+    """
+    Returns a SQUID expression parsed by squid_parse() as compact SQUID
+    text (the form of core.executeQuery).
+
+    >>> squid_format(squid_parse('( where ( eq EPOLeafNode.ManagedState 1  ) )'))
+    '(where (eq EPOLeafNode.ManagedState 1))'
+    >>> squid_format(['eq', 'A.B', SquidString('x"y')])
+    '(eq A.B "x\\\\"y")'
+    """
+    if isinstance(tree, list):
+        return '({})'.format(' '.join(squid_format(item) for item in tree))
+    return squid_quote(tree) if isinstance(tree, SquidString) else tree
+
+
+# Logical operators of a SQUID expression (their items are expressions, not
+# values).
+LOGIC_OPERATORS = ('where', 'and', 'or', 'not')
+
+
+def console_sexp(tree):
+    """
+    Returns a SQUID expression parsed by squid_parse() as the console writes
+    it in a saved query definition: spaces inside the parentheses, an
+    unquoted value followed by two spaces, a quoted value by one (531 of
+    the 548 unquoted values of the default queries of ePO 5.10 Update 7).
+
+    >>> console_sexp(squid_parse('(where (and (olderThan A.B 2592000000) (eq A.C "x")))'))
+    '( where ( and ( olderThan A.B 2592000000  ) ( eq A.C "x" ) ) )'
+    >>> console_sexp(squid_parse('(in A.B 1 2)')), console_sexp(['isBlank', 'A.B'])
+    ('( in A.B 1  2  )', '( isBlank A.B )')
+    """
+    if not isinstance(tree, list):
+        return squid_quote(tree) if isinstance(tree, SquidString) else tree
+    if tree and tree[0] in LOGIC_OPERATORS:
+        items = [tree[0]] + [console_sexp(item) for item in tree[1:]]
+    else:
+        # Operator, column, then the values.
+        items = tree[:2] + [console_sexp(item) if isinstance(item, (list, SquidString))
+                            else item + ' ' for item in tree[2:]]
+    return ' '.join(['('] + items + [')'])
+
+
 def squid_value(value):
     """
     Returns a value of a condition as SQUID text: a number as it is, True and
@@ -187,6 +230,35 @@ class Logic():
         Shows the SQUID text.
         """
         return '<Logic {}>'.format(self.squid())
+
+
+class Expression():
+    """
+    A condition already written as SQUID text, kept as it is (e.g. the
+    condition of a saved query definition).
+
+    >>> Query('EPOLeafNode').where(Expression('(eq EPOLeafNode.ManagedState 1)')).params()['where']
+    '(eq EPOLeafNode.ManagedState 1)'
+    """
+
+    def __init__(self, text):
+        """
+        :param: text: The SQUID text of the condition.
+        """
+        self.text = text
+
+    def squid(self, target=None):
+        """
+        Returns the text (the target is not used: the columns are written in
+        full).
+        """
+        return self.text
+
+    def __repr__(self):
+        """
+        Shows the SQUID text.
+        """
+        return '<Expression {}>'.format(self.text)
 
 
 def eq(column, value):

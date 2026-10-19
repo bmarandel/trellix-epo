@@ -15,7 +15,7 @@ except PackageNotFoundError:
 __all__ = ["constants", "policies", "validators", "ta", "es", "sc", "sir", "edrf", "epo", "tags",
            "tagcatalog", "epotags", "assignmentrules", "clienttasks", "epoclienttasks",
            "repository", "eporepository", "systemtree", "eposystemtree", "policycatalog", "epopolicies", "servertasks",
-           "eposervertasks", "squid", "epoqueries", "users",
+           "eposervertasks", "squid", "epoqueries", "querydefinitions", "users",
            "epousers", "events", "epoevents", "server", "eposerver"]
 
 from .constants import State, Priority, Gti, OASState, Severity, Language, SCException, SCReputation
@@ -72,6 +72,7 @@ from .policycatalog import (PolicyRef, Assignment, AppliedPolicy, policies_to_ma
 from .servertasks import (ServerTask, TaskLogEntry, TaskMessage, RunningTask,
                           server_tasks_to_markdown, task_log_to_markdown)
 from .squid import Query, SavedQuery, rows_to_markdown, saved_queries_to_markdown
+from .querydefinitions import QueryDefinition, QueryDefinitionList, QueryURI
 from .users import User, Role, PermissionSet, PermissionSetList, users_to_markdown
 from .events import (AuditEntry, ThreatEvent, ClientEvent, ComplianceRecord, events_from_rows,
                      audit_to_markdown, threat_events_to_markdown, client_events_to_markdown)
