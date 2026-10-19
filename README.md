@@ -460,12 +460,17 @@ sets = epo.permission_sets.export()
 helpdesk = sets.get('Global Reviewer').copy('Helpdesk')
 helpdesk.remove_role('role:softman.viewOnly')
 epo.permission_sets.import_sets([helpdesk])                # checked in a new export
-print(sets.to_markdown())                                  # roles by product
+print(sets.to_markdown())                                  # rights as in the console
 ```
 
 - A role is kept as its URI (`role:<product>.<category>.<right>`; the System
-  Tree access `role:epo.dir.access` with its groups): the Web API doesn't
-  give the console labels of the rights.
+  Tree access `role:epo.dir.access` with its groups). The Web API doesn't
+  give the console labels of the rights: `Role.section` and `Role.label`
+  take them from a catalog of the Permission Sets page of ePO 5.10 Update 7
+  (184 rights of 50 sections, checked against the console), and the
+  Markdown export lists the rights in the order of the console sections
+  (`| Endpoint Security Firewall | View firewall settings |`). A right of an
+  extension the catalog doesn't know shows its URI.
 - The Web API can't delete a permission set (console only).
   `import_sets()` refuses a set whose name exists unless `overwrite=True`
   (the server would import it as "<name> (imported)").

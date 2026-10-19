@@ -33,15 +33,19 @@ core.exportPermissionSets, read and written back) and PermissionSetList
 ...
 
 A role is kept as its URI ("role:<product>.<category>.<right>",
-"role:epo.dir.access" with the System Tree groups it gives access to): the
-console labels of the rights are not in the Web API. The operations on a
-server (epo.users, epo.permission_sets) are in the epousers module.
+"role:epo.dir.access" with the System Tree groups it gives access to). The
+Web API doesn't give the console labels of the rights: Role.section and
+Role.label take them from permissioncatalog (the Permission Sets page of ePO
+5.10 Update 7, checked against the console), None for a role it doesn't
+know. The operations on a server (epo.users, epo.permission_sets) are in
+the epousers module.
 """
 
 import ipaddress
 import xml.etree.ElementTree as et
 from xml.sax.saxutils import escape
 
+from .permissioncatalog import ROLES, SECTIONS
 from .policies import Policy
 
 # Authentication types (authType of core.listUsers) -> label.
@@ -262,6 +266,61 @@ class Role():
         head, _, tail = text.partition('.')
         return head, tail
 
+    @property
+    def base_uri(self):
+        """
+        The URI without its parameters.
+
+        >>> Role('role:issue.auditor?type=issue.type.untyped').base_uri
+        'role:issue.auditor'
+        """
+        return self.uri.split('?', 1)[0]
+
+    @property
+    def parameters(self):
+        """
+        The parameters of the URI ('' for none), e.g. the issue type.
+
+        >>> Role('role:issue.auditor?type=issue.type.untyped').parameters
+        'type=issue.type.untyped'
+        """
+        return self.uri.partition('?')[2]
+
+    @property
+    def section(self):
+        """
+        The section of the Permission Sets page of the console, or None for
+        a role the catalog doesn't know.
+
+        >>> Role('role:epo.core.view.tree').section, Role('role:nope.x').section
+        ('Systems', None)
+        """
+        return ROLES.get(self.base_uri, (None, None))[0]
+
+    @property
+    def label(self):
+        """
+        The console label of the right, or None for a role the catalog
+        doesn't know.
+
+        >>> Role('role:ENDP_FW_META.ENDP_FW_META_FW.reviewer').label
+        'View firewall settings'
+        """
+        return ROLES.get(self.base_uri, (None, None))[1]
+
+    def sort_key(self):
+        """
+        The order of the console: by section (SECTIONS), the roles the
+        catalog doesn't know last, then by URI.
+
+        >>> sorted([Role('role:epo.core.view.tree'), Role('role:core.audit.reviewer')],
+        ...        key=Role.sort_key)
+        [<Role role:core.audit.reviewer>, <Role role:epo.core.view.tree>]
+        """
+        section = self.section
+        position = SECTIONS.index(section) if section in SECTIONS else len(SECTIONS)
+        return position, section or '', self.uri.lower()
+
     @classmethod
     def from_element(cls, element):
         """
@@ -385,24 +444,33 @@ class PermissionSet():
 
     def to_markdown(self):
         """
-        Returns the set as Markdown: its roles by product or module (the
-        URIs, the console labels are not in the Web API).
+        Returns the set as Markdown: its rights in the order of the console
+        Permission Sets page (section, console label, the System Tree groups
+        of the System Tree access or the URI parameters, the role URI); a
+        role the catalog doesn't know shows its product and right from the
+        URI.
 
-        >>> print(PermissionSet('A', [Role('role:core.query.guest'),
-        ...                           Role('role:epo.dir.access', ['\\\\'])]).to_markdown())
+        >>> roles = [Role('role:issue.auditor?type=issue.type.untyped'),
+        ...          Role('role:core.query.guest'), Role('role:nope.x')]
+        >>> print(PermissionSet('A', roles).to_markdown())
         # A
         <BLANKLINE>
-        | Product / Module | Right | System Tree |
-        |---|---|---|
-        | core | query.guest |  |
-        | epo | dir.access | \\\\ |
+        | Section | Permission | Details | Role |
+        |---|---|---|---|
+        | Issue Management | View issues | type=issue.type.untyped | `role:issue.auditor?...` |
+        | Queries and Reports | Use public groups. |  | `role:core.query.guest` |
+        | nope | x |  | `role:nope.x` |
         """
-        lines = ['# ' + Policy.md_heading(self.name), '', '| Product / Module | Right | System Tree |',
-                 '|---|---|---|']
-        for role in sorted(self.roles, key=lambda item: item.uri.lower()):
+        lines = ['# ' + Policy.md_heading(self.name), '',
+                 '| Section | Permission | Details | Role |', '|---|---|---|---|']
+        for role in sorted(self.roles, key=Role.sort_key):
             head, tail = role.parts
-            lines.append('| {} | {} | {} |'.format(Policy.md_escape(head), Policy.md_escape(tail),
-                                                   Policy.md_escape(', '.join(role.systems or []))))
+            details = ', '.join(role.systems) if role.systems else role.parameters
+            # The parameters are in Details: the Role column shows them as "...".
+            uri = role.base_uri + ('?...' if role.parameters else '')
+            lines.append('| {} | {} | {} | `{}` |'.format(
+                Policy.md_escape(role.section or head), Policy.md_escape(role.label or tail),
+                Policy.md_escape(details), uri.replace('`', "'")))
         return '\n'.join(lines)
 
 

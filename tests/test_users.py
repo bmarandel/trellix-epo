@@ -228,6 +228,22 @@ def test_markdown():
            '192.168.100.0/24 |' in text
     report = PermissionSetList(EXPORT).to_markdown()
     assert '| Global Reviewer | 44 |' in report and '## Global Reviewer' in report
-    assert '| epo | dir.access | \\\\ |' in report
+    assert '| System Tree access | Can access the following nodes and parts of the System Tree: | ' \
+        '\\\\ | `role:epo.dir.access` |' in report
+    assert '| Endpoint Security Firewall | View firewall settings |  | ' \
+        '`role:ENDP_FW_META.ENDP_FW_META_FW.reviewer` |' in report
+    assert '| Issue Management | View issues | type=issue.type.untyped | ' \
+        '`role:issue.auditor?...` |' in report
     assert Role('role:issue.auditor?type=issue.type.untyped').parts == (
         'issue', 'auditor?type=issue.type.untyped')
+
+
+def test_console_labels_of_every_lab_role():
+    # The catalog (checked against the console pages of 3 sets) knows every
+    # role of the 8 permission sets of the lab.
+    roles = {role.uri for item in PermissionSetList(EXPORT) for role in item.roles}
+    unknown = [uri for uri in roles if not (Role(uri).section and Role(uri).label)]
+    assert len(roles) > 90 and unknown == []
+    # The rights of a set follow the order of the console sections.
+    reviewer = PermissionSetList(EXPORT).get('Global Reviewer').to_markdown().splitlines()
+    assert reviewer[4].startswith('| Agent Handler | View Agent Handlers |')
