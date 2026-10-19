@@ -364,15 +364,28 @@ class ReportGrid():
 
     def check(self):
         """
-        Checks the grid: one width per column, valid elements.
+        Checks the grid: a whole number of columns, one width per column,
+        each width a number, valid elements.
 
         >>> ReportGrid(columns=2, widths=['1.0']).check()
         Traceback (most recent call last):
         ValueError: The report grid has 2 column(s) and 1 width(s).
+        >>> ReportGrid(widths=['1.0</float><x/>']).check()
+        Traceback (most recent call last):
+        ValueError: Report grid: the column width '1.0</float><x/>' is not a number.
         """
+        if isinstance(self.columns, bool) or not isinstance(self.columns, int):
+            raise ValueError('Report grid: the number of columns {!r} is not a whole number.'
+                             .format(self.columns))
         if len(self.widths) != self.columns:
             raise ValueError('The report grid has {} column(s) and {} width(s).'.format(
                 self.columns, len(self.widths)))
+        for width in self.widths:
+            try:
+                float(width)
+            except (TypeError, ValueError):
+                raise ValueError('Report grid: the column width {!r} is not a number.'.format(
+                    width)) from None
         for element in self.elements:
             element.check()
 
@@ -408,7 +421,9 @@ class ReportGrid():
         entries = dict(reader.entries(element))
         if list(entries) != ['col', 'elements', 'colWidths']:
             raise ValueError('Report grid: unexpected entries {}.'.format(list(entries)))
-        return cls(entries['elements'], entries['col'], list(entries['colWidths']))
+        grid = cls(entries['elements'], entries['col'], list(entries['colWidths']))
+        grid.check()
+        return grid
 
 
 class FloatArray(list):
@@ -795,7 +810,8 @@ class ReportWriter():
             self.database(value, depth)
         elif isinstance(value, FloatArray):
             self.lines.append('{}<float-array id="{}">'.format(indent, self.take_id()))
-            self.lines += ['{}<float>{}</float>'.format(indent + INDENT, width) for width in value]
+            self.lines += ['{}<float>{}</float>'.format(indent + INDENT, xstream_escape(width))
+                           for width in value]
             self.lines.append(indent + '</float-array>')
         elif isinstance(value, ElementList):
             self.element_list(value, depth)

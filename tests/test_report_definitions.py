@@ -165,6 +165,14 @@ def test_checks():
         ReportGrid([ReportElement('chart')]).check()
     with pytest.raises(ValueError, match='Not a report definition: <query>'):
         ReportDefinitionList(b'<list id="1"><query id="2"/></list>')
+    # A column width must be a number: no XML written into the import file.
+    with pytest.raises(ValueError, match='is not a number'):
+        ReportDefinitionList(EDR.replace(b'<float>1.0</float>',
+                                         b'<float>1.0&lt;/float&gt;&lt;x/&gt;</float>', 1))
+    grid = ReportGrid([ReportElement.page_break()])
+    grid.widths = ['1.0</float><x/>']
+    with pytest.raises(ValueError, match='is not a number'):
+        ReportDefinition('R').add(grid)
     with pytest.raises(ValueError, match='Unknown database reference 99'):
         ReportDefinitionList(EDR.replace(b'reference="16"', b'reference="99"', 1))
 
