@@ -37,6 +37,8 @@ classes and imported back without another package.
 - Server settings (Agent Handlers, Virtual MAC Vendors, registered servers,
   custom agent install package): epo.server (EPOServer, see the eposerver
   module).
+- Product deployments: epo.deployments (EPODeployments, see the
+  epodeployments module).
 
 The password is kept in memory only: the library never writes it.
 EPOClient.from_environment() reads EPO_URL, EPO_USER and EPO_PASSWORD.
@@ -165,6 +167,7 @@ class EPOClient():
         self._permission_sets = None
         self._events = None
         self._server = None
+        self._deployments = None
         # Only the HTTP Basic header is kept, sent with every command (the Web
         # API has no session).
         self.__authorization = 'Basic ' + base64.b64encode(
@@ -328,6 +331,19 @@ class EPOClient():
             from .epoevents import EPOEvents
             self._events = EPOEvents(self)
         return self._events
+
+    @property
+    def deployments(self):
+        """
+        The product deployment operations (EPODeployments):
+        epo.deployments.list(), epo.deployments.create(), stop(), delete()...
+        see the epodeployments module.
+        """
+        if self._deployments is None:
+            # Imported here: epodeployments imports this module.
+            from .epodeployments import EPODeployments
+            self._deployments = EPODeployments(self)
+        return self._deployments
 
     def __repr__(self):
         """

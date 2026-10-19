@@ -769,6 +769,50 @@ epo.repository.agent_package('Linux').deployment_path   # 'Current/EPOAGENT3700L
 - `deploy_agent()` sends the password to the ePO server only; the library
   doesn't keep it.
 
+### Product deployments
+
+`epo.deployments` lists the deployments of the Product Deployment page,
+creates a deployment of packages of the Main Repository to systems, stops,
+resumes, marks finished or uninstalls it, and deletes deployments.
+
+```python
+import datetime
+from trellix_epo import EPOClient, NewDeployment, DeploymentPackage, deployments_to_markdown
+
+epo = EPOClient.from_environment()
+
+new = NewDeployment('Platform 26.8', ['PC01', 'PC02'],
+                    [DeploymentPackage('ENDP_GS_1070'),
+                     DeploymentPackage('ENDP_AM_1070', command_line='/l')],
+                    description='ENS 26.8 rollout', auto_update=True,
+                    start=datetime.datetime(2026, 12, 31, 23, 30), utc=True,
+                    randomization_minutes=30, postpone=(3, 600, 'Install ENS now?'))
+deployment = epo.deployments.create(new)          # ProductDeployment, as the server gives it
+epo.deployments.stop(deployment)                  # resume(), finish(), uninstall()
+print(deployments_to_markdown(epo.deployments.list()))
+epo.deployments.delete([deployment])              # also its client task and tag
+```
+
+- The Web API creates "Fixed" deployments (a list of systems); the
+  "Continuous" deployments to groups or tags are made in the console.
+- `epo.queries.system_ids(query)` gives the systems of a query, as the
+  Queries tab of the console system chooser (saved queries on the systems
+  shown as a table, e.g. 'Inactive Agents', or a `squid.Query` on
+  `EPOLeafNode`): `NewDeployment('Platform', epo.queries.system_ids(
+  'Inactive Agents'), ['ENDP_GS_1070'])`. The query runs once: the
+  deployment keeps that list of systems.
+- A deployment also creates a client task (Trellix Agent: Product
+  Deployment) and a tag of its name, applied to the systems: marking it
+  finished or deleting it removes them. `create()` refuses a name used by a
+  deployment, a client task or a tag, unknown systems and packages that
+  are not in the Main Repository (the server accepts the first two).
+- The settings are checked as the server checks them (postpones 0-999,
+  expiry 0-9999 seconds, randomization 1-1440 minutes, no comma in a
+  command line); the server refusals, answered as text, are raised as
+  `EPOError`.
+- `every_policy_enforcement` ("Run at every policy enforcement") is stored
+  by the server but neither shown nor editable on the console 5.10 page.
+
 ### Policy documentation (Markdown)
 
 Most companies must keep a documentation of the security policies they

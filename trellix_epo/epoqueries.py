@@ -46,6 +46,14 @@ from .querydefinitions import where_squid
 from .reportdefinitions import QUERY_CHART, QUERY_TABLE, ReportResult
 from .squid import Query, SavedQuery
 
+# The column of the system id in a query on EPOLeafNode (returned by
+# core.executeQuery although core.listTables doesn't mark it selectable).
+ID_COLUMN = 'EPOComputerProperties.ParentID'
+
+# The columns of the system name in the rows of a saved query on the
+# systems (Solidcore Agent License Report has ComputerName only).
+NAME_COLUMNS = ('EPOLeafNode.NodeName', 'EPOComputerProperties.ComputerName')
+
 
 class EPOQueries():
     """
@@ -231,6 +239,66 @@ class EPOQueries():
             items.append(item)
         return ReportResult(report.name, report.description or '', run_at, items, all_labels,
                             notes, report.runtime_columns())
+
+    def system_ids(self, query, group=None):
+        """
+        Returns the ids of the systems of a query, as the system chooser of
+        the console (New Deployment > Select Systems > Queries) gives them:
+        the query runs once and the list doesn't follow it afterwards.
+
+        - a squid.Query on EPOLeafNode: its system ids (the column
+          EPOComputerProperties.ParentID is added), exact;
+        - a saved query (name, id or SavedQuery) on EPOLeafNode shown as a
+          table (the queries the console offers there): its rows give
+          system names (EPOLeafNode.NodeName or
+          EPOComputerProperties.ComputerName), resolved with one
+          system.find. A name in as many rows as systems of that name gives
+          them all ("Duplicate Systems Names"); else the name is ambiguous
+          and ValueError is raised rather than a guess.
+
+        Example: epo.deployments.create(NewDeployment('Platform',
+        epo.queries.system_ids('Inactive Agents'), ['ENDP_GS_1070'])).
+
+        :param: group: The group of a saved query, see get().
+        :raise: ValueError: Not a query on the systems, no system name in its
+                            rows, or an ambiguous name.
+        """
+        if isinstance(query, Query):
+            if query.target != 'EPOLeafNode':
+                raise ValueError('The query is not on the systems (EPOLeafNode): {}.'.format(
+                    query.target))
+            probe = copy.copy(query)
+            probe.columns = list(query.columns) + [ID_COLUMN]
+            rows = self.epo.call('core.executeQuery', **probe.params())
+            return sorted({row[ID_COLUMN] for row in rows if row.get(ID_COLUMN) is not None})
+        saved = self.require(query, group)
+        if saved.target != 'EPOLeafNode':
+            raise ValueError('The query "{}" is not on the systems (EPOLeafNode): {}.'.format(
+                saved.name, saved.target))
+        rows = self.epo.call('core.executeQuery', queryId=saved.id)
+        column = next((name for name in NAME_COLUMNS if rows and name in rows[0]), None)
+        if rows and column is None:
+            raise ValueError('The query "{}" gives no system name ({}): a chart or another '
+                             'column.'.format(saved.name, ' or '.join(NAME_COLUMNS)))
+        wanted = {}
+        for row in rows:
+            name = (row.get(column) or '').lower()
+            wanted[name] = wanted.get(name, 0) + 1
+        systems = {}
+        for system in self.epo.systems.find():
+            systems.setdefault(system.name.lower(), []).append(system.id)
+        ids = []
+        for name, count in wanted.items():
+            found = systems.get(name, [])
+            if not found:
+                raise ValueError('Unknown system in the query "{}": {}.'.format(saved.name, name))
+            if len(found) != count:
+                raise ValueError('The name {} of the query "{}" is used by {} systems (ids {}) '
+                                 'for {} row(s): give the systems.'.format(
+                                     name, saved.name, len(found),
+                                     ', '.join(str(item) for item in found), count))
+            ids += found
+        return sorted(ids)
 
     def databases(self):
         """

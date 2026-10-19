@@ -247,3 +247,39 @@ def test_run_report_queries_not_run():
     item = epo.queries.run_report(ReportDefinition('R', elements=[
         ReportElement.query_table(alerts)])).elements[0]
     assert item['error'].startswith('Several saved queries of that name (groups: ')
+
+
+def test_system_ids_of_a_query():
+    systems = (FIXTURES / 'systems.json').read_text(encoding='utf-8')
+    # A SQUID query: the id column is added, the ids are exact.
+    epo = FakeServer(ok('[{"EPOLeafNode.NodeName": "PC01", "EPOComputerProperties.ParentID": 7},'
+                        ' {"EPOLeafNode.NodeName": "PC02", "EPOComputerProperties.ParentID": 5}]'))
+    query = Query('EPOLeafNode').select('NodeName').where(eq('ManagedState', 1))
+    assert epo.queries.system_ids(query) == [5, 7]
+    assert epo.requests[0][1]['select'] == \
+        '(select EPOLeafNode.NodeName EPOComputerProperties.ParentID)'
+    assert query.columns == ['NodeName']
+    with pytest.raises(ValueError, match='not on the systems'):
+        epo.queries.system_ids(Query('EPOEvents'))
+    # A saved query (Inactive Agents of the lab): its names resolved by system.find.
+    epo = FakeServer(ok(SAVED), ok(INACTIVE), ok(systems))
+    assert epo.queries.system_ids('Inactive Agents') == [5, 7]
+    assert [command for command, _ in epo.requests] == ['core.listQueries', 'core.executeQuery',
+                                                        'system.find']
+    # Two systems of the same name: both when both rows are there, else refused.
+    twins = json.loads(systems)
+    twins.append(dict(twins[1], **{'EPOComputerProperties.ParentID': 99, 'EPOLeafNode.AutoID': 99}))
+    name = twins[1]['EPOComputerProperties.ComputerName']
+    two = json.dumps([{'EPOLeafNode.NodeName': name}] * 2)
+    epo = FakeServer(ok(SAVED), ok(two), ok(json.dumps(twins)))
+    assert epo.queries.system_ids('Inactive Agents') == sorted([twins[1].get(
+        'EPOComputerProperties.ParentID') or twins[1]['EPOLeafNode.AutoID'], 99])
+    one = json.dumps([{'EPOLeafNode.NodeName': name}])
+    with pytest.raises(ValueError, match='is used by 2 systems'):
+        FakeServer(ok(SAVED), ok(one), ok(json.dumps(twins))).queries.system_ids('Inactive Agents')
+    # A chart on the systems gives no name.
+    with pytest.raises(ValueError, match='gives no system name'):
+        FakeServer(ok(SAVED), ok('[{"count": 5, "EPOLeafNode.AgentVersion": "5.8.7"}]')
+                   ).queries.system_ids('Inactive Agents')
+    with pytest.raises(ValueError, match='not on the systems'):
+        FakeServer(ok(SAVED)).queries.system_ids('TIE Used Malicious Files')
