@@ -1,0 +1,259 @@
+<list id="1">
+  <OrionReport id="2">
+    <entry>
+      <string>name</string>
+      <string>Claude - L2 Report</string>
+    </entry>
+    <entry>
+      <string>description</string>
+      <string></string>
+    </entry>
+    <entry>
+      <string>content</string>
+      <report id="4">
+        <entry>
+          <string>orientation</string>
+          <string>portrait</string>
+        </entry>
+        <entry>
+          <string>size</string>
+          <string>a4</string>
+        </entry>
+        <entry>
+          <string>elements</string>
+          <UnmodifiableRandomAccessList id="6" resolves-to="UnmodifiableList">
+            <c class="list" id="8">
+              <Grid id="9">
+                <entry>
+                  <string>col</string>
+                  <int>2</int>
+                </entry>
+                <entry>
+                  <string>elements</string>
+                  <list id="11">
+                    <ReportElement id="12">
+                      <entry>
+                        <string>ajaxNonce</string>
+                        <string>AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=</string>
+                      </entry>
+                      <entry>
+                        <string>Query</string>
+                        <query id="14">
+                          <dictionary id="15"/>
+                          <name>Claude - L2 Pie</name>
+                          <description></description>
+                          <target>EPOLeafNode</target>
+                          <table-uri>query:table?orion.table.columns=EPOLeafNode.LastUpdate%3AEPOLeafNode.NodeName&amp;orion.table.order=az&amp;orion.table.order.by=EPOLeafNode.LastUpdate%3AEPOLeafNode.NodeName</table-uri>
+                          <condition-uri>query:condition?orion.condition.sexp=</condition-uri>
+                          <summary-uri>query:summary?orion.sum.query=true&amp;orion.query.type=pie.pie&amp;show.percentage=false&amp;orion.sum.group.by=EPOComputerProperties.OSType&amp;orion.sum.order=desc&amp;orion.sum.limit.count=360&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+                        </query>
+                      </entry>
+                      <entry>
+                        <string>Database</string>
+                        <com.mcafee.orion.core.query.db.DatabaseServiceImpl_-1 id="16">
+                          <entry>
+                            <string>name</string>
+                            <string>ePO</string>
+                          </entry>
+                          <entry>
+                            <string>schema</string>
+                            <string></string>
+                          </entry>
+                        </com.mcafee.orion.core.query.db.DatabaseServiceImpl_-1>
+                      </entry>
+                      <entry>
+                        <string>queryName</string>
+                        <string>Claude - L2 Pie</string>
+                      </entry>
+                      <entry>
+                        <string>ReportElementType</string>
+                        <string>queryChart</string>
+                      </entry>
+                      <entry>
+                        <string>showElement</string>
+                        <string>both</string>
+                      </entry>
+                      <entry>
+                        <string>fontSize</string>
+                        <string>8</string>
+                      </entry>
+                      <entry>
+                        <string>placement</string>
+                        <string>0</string>
+                      </entry>
+                    </ReportElement>
+                    <ReportElement id="18">
+                      <entry>
+                        <string>ajaxNonce</string>
+                        <string>AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=</string>
+                      </entry>
+                      <entry>
+                        <string>Query</string>
+                        <query id="20">
+                          <dictionary id="21"/>
+                          <name>Claude - L2 Bar</name>
+                          <description></description>
+                          <target>EPOLeafNode</target>
+                          <table-uri>query:table?orion.table.columns=EPOLeafNode.LastUpdate%3AEPOLeafNode.NodeName&amp;orion.table.order=az&amp;orion.table.order.by=EPOLeafNode.LastUpdate%3AEPOLeafNode.NodeName</table-uri>
+                          <condition-uri>query:condition?orion.condition.sexp=</condition-uri>
+                          <summary-uri>query:summary?horizontal=true&amp;orion.sum.query=true&amp;orion.query.type=bar.bar&amp;orion.sum.group.by=EPOLeafNode.AgentVersion&amp;orion.sum.order=desc&amp;orion.sum.limit.count=150&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+                        </query>
+                      </entry>
+                      <entry>
+                        <string>queryName</string>
+                        <string>Claude - L2 Bar</string>
+                      </entry>
+                      <entry>
+                        <string>ReportElementType</string>
+                        <string>queryChart</string>
+                      </entry>
+                      <entry>
+                        <string>showElement</string>
+                        <string>both</string>
+                      </entry>
+                      <entry>
+                        <string>fontSize</string>
+                        <string>8</string>
+                      </entry>
+                      <entry>
+                        <string>placement</string>
+                        <string>0</string>
+                      </entry>
+                    </ReportElement>
+                  </list>
+                </entry>
+                <entry>
+                  <string>colWidths</string>
+                  <float-array id="22">
+                    <float>0.5</float>
+                    <float>0.5</float>
+                  </float-array>
+                </entry>
+              </Grid>
+              <Grid id="23">
+                <entry>
+                  <string>col</string>
+                  <int>1</int>
+                </entry>
+                <entry>
+                  <string>elements</string>
+                  <list id="25">
+                    <ReportElement id="26">
+                      <entry>
+                        <string>ajaxNonce</string>
+                        <string>AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=</string>
+                      </entry>
+                      <entry>
+                        <string>ReportElementType</string>
+                        <string>staticText</string>
+                      </entry>
+                      <entry>
+                        <string>fontSize</string>
+                        <string>12</string>
+                      </entry>
+                      <entry>
+                        <string>text</string>
+                        <string>Loren ipsum</string>
+                      </entry>
+                      <entry>
+                        <string>align</string>
+                        <string>0</string>
+                      </entry>
+                    </ReportElement>
+                  </list>
+                </entry>
+                <entry>
+                  <string>colWidths</string>
+                  <float-array id="28">
+                    <float>1.0</float>
+                  </float-array>
+                </entry>
+              </Grid>
+              <Grid id="29">
+                <entry>
+                  <string>col</string>
+                  <int>1</int>
+                </entry>
+                <entry>
+                  <string>elements</string>
+                  <list id="31">
+                    <ReportElement id="32">
+                      <entry>
+                        <string>ajaxNonce</string>
+                        <string>AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=</string>
+                      </entry>
+                      <entry>
+                        <string>Query</string>
+                        <query id="34">
+                          <dictionary id="35"/>
+                          <name>Claude - L2 Tableé</name>
+                          <description></description>
+                          <target>EPOLeafNode</target>
+                          <table-uri>query:table?orion.table.order=asc&amp;orion.table.columns=EPOLeafNode.LastUpdate%3AEPOLeafNode.NodeName%3AEPOComputerProperties.OSVersion&amp;orion.table.order.by=EPOComputerProperties.OSVersion</table-uri>
+                          <condition-uri>query:condition?orion.condition.sexp=%28+where+%28+eq+EPOLeafNode.ManagedState+1++%29+%29</condition-uri>
+                          <summary-uri>query:summary?orion.query.type=table.table&amp;orion.sum.query=false</summary-uri>
+                        </query>
+                      </entry>
+                      <entry>
+                        <string>Database</string>
+                        <com.mcafee.orion.core.query.db.DatabaseServiceImpl_-1 reference="16"/>
+                      </entry>
+                      <entry>
+                        <string>queryName</string>
+                        <string>Claude - L2 Tableé</string>
+                      </entry>
+                      <entry>
+                        <string>ReportElementType</string>
+                        <string>queryTable</string>
+                      </entry>
+                      <entry>
+                        <string>fontSize</string>
+                        <string>8</string>
+                      </entry>
+                    </ReportElement>
+                  </list>
+                </entry>
+                <entry>
+                  <string>colWidths</string>
+                  <float-array id="36">
+                    <float>1.0</float>
+                  </float-array>
+                </entry>
+              </Grid>
+              <Grid id="37">
+                <entry>
+                  <string>col</string>
+                  <int>1</int>
+                </entry>
+                <entry>
+                  <string>elements</string>
+                  <list id="39">
+                    <ReportElement id="40">
+                      <entry>
+                        <string>ReportElementType</string>
+                        <string>pageBreak</string>
+                      </entry>
+                    </ReportElement>
+                  </list>
+                </entry>
+                <entry>
+                  <string>colWidths</string>
+                  <float-array id="42">
+                    <float>1.0</float>
+                  </float-array>
+                </entry>
+              </Grid>
+            </c>
+            <list reference="8"/>
+          </UnmodifiableRandomAccessList>
+        </entry>
+        <entry>
+          <string>filters</string>
+          <list id="43">
+            <string>queryChart:::EPOComputerProperties.OSType</string>
+          </list>
+        </entry>
+      </report>
+    </entry>
+  </OrionReport>
+</list>

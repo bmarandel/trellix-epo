@@ -528,6 +528,7 @@ by_os = Query('EPOLeafNode').select('EPOComputerProperties.OSType') \
     .group('EPOComputerProperties.OSType').count()     # [{..., 'count': 2}, ...]
 epo.queries.list(group='Agent Management')             # [SavedQuery...]
 epo.queries.run('Inactive Agents')                     # a saved query, its own columns
+epo.queries.run('Alerts', group='Change Control')      # a name used in two groups
 ```
 
 - The Web API runs a saved query but doesn't give its SQUID (only the
@@ -535,6 +536,10 @@ epo.queries.run('Inactive Agents')                     # a saved query, its own 
   saved queries.
 - The queries of another database (TIE Server) fail while that server is
   down ("The connection attempt failed.").
+- A saved chart or summary table gives its grouped rows (`count` and the
+  grouping columns), not the rows of its table view.
+- 11 default queries have the same name in Application Control and Change
+  Control: `get()`, `run()` and `labels()` then need the group.
 - The syntax, the operators of each column type and the traps are in the
   ePO Web API guide; only the common
   operators have a helper (`eq`, `ne`, `contains`, `starts_with`,
@@ -576,6 +581,61 @@ new.save_to_file('inactive_servers.xml')
   (`orion.requied.sexp`) included.
 - New queries are displayed as a table; the chart parameters of a read
   query are kept (`query.summary`).
+
+#### Report definitions
+
+`ReportDefinitionList` reads the file of the console export (Queries &
+Reports > Reports > Actions > Export Definitions) and writes a file for its
+import: a read file is written back byte for byte. A `ReportDefinition` has
+its elements: static texts, queries (chart or table, the whole
+`QueryDefinition` embedded), page breaks, and grids laying out elements in
+columns.
+
+```python
+from trellix_epo import (QueryDefinitionList, ReportDefinition, ReportDefinitionList,
+                         ReportElement)
+
+reports = ReportDefinitionList.load_from_file('ePO Summary Report.xml')
+report = reports.get('ePO Summary Report')
+[element.type for element in report.elements]   # ['staticText', 'queryChart', ...]
+report.queries()                                 # [QueryDefinition...]
+print(reports.to_markdown())
+
+query = QueryDefinitionList.load_from_file('Agent_Management_Queries.xml').get('Inactive Agents')
+new = ReportDefinition('Inactive systems', 'Systems not seen for 30 days.')
+new.add(ReportElement.static_text('Inactive systems - {datetime}', font_size=14))
+new.add(ReportElement.query_table(query))
+new_reports = ReportDefinitionList()
+new_reports.add(new)
+new_reports.check_server(epo)                    # tables, columns, query names taken
+new_reports.save_to_file('inactive_systems_report.xml')
+```
+
+- Importing a report also imports its queries as saved queries; a query
+  whose name exists is created as "<name> (imported)" ("(imported 2)"...)
+  and the report uses it: import the report alone, not its queries first
+  (`check_server()` lists these names). Importing a query file renames the
+  same way.
+- `{datetime}` in a static text is replaced by the date when the report
+  runs.
+- The page size and the Runtime Parameters (report filters, texts such as
+  `queryChart:::EPOComputerProperties.OSType`: the column whose condition
+  the console asks at each run) are kept as read; `run_report()` doesn't
+  apply them and says so in its result.
+- The Web API can't run a report. `epo.queries.run_report(report)` runs
+  each of its queries as the saved query of the same name and target on
+  the server (by id: the rows of a table, the grouped rows of a chart, as
+  the server gives them; charts are not drawn) and returns a
+  `ReportResult`, written as JSON (the server rows untouched) or Markdown
+  (a table per query, with the console labels):
+
+  ```python
+  result = epo.queries.run_report(report)
+  result.save_to_file('summary.md')       # or 'summary.json'
+  ```
+
+  A query the server doesn't have is not run (its item says so): import
+  `report.queries()` in the console first.
 
 ### Server tasks
 

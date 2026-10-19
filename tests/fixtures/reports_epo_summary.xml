@@ -1,0 +1,173 @@
+<list id="1">
+  <OrionReport id="2">
+    <entry>
+      <string>name</string>
+      <string>ePO Summary Report</string>
+    </entry>
+    <entry>
+      <string>description</string>
+      <string>A report showing a high-level summary of activity.</string>
+    </entry>
+    <entry>
+      <string>content</string>
+      <report id="4">
+        <entry>
+          <string>orientation</string>
+          <string>portrait</string>
+        </entry>
+        <entry>
+          <string>elements</string>
+          <UnmodifiableRandomAccessList id="6" resolves-to="UnmodifiableList">
+            <c class="list" id="8">
+              <ReportElement id="9">
+                <entry>
+                  <string>ReportElementType</string>
+                  <string>staticText</string>
+                </entry>
+                <entry>
+                  <string>fontSize</string>
+                  <string>14</string>
+                </entry>
+                <entry>
+                  <string>text</string>
+                  <string>ePO Summary</string>
+                </entry>
+              </ReportElement>
+              <ReportElement id="11">
+                <entry>
+                  <string>Query</string>
+                  <query id="13">
+                    <dictionary id="14"/>
+                    <name>Malware Detection History</name>
+                    <description>Displays a line chart of the number of internal virus detections over the past quarter.</description>
+                    <target>EPOEvents</target>
+                    <table-uri>query:table?orion.table.columns=EPOLeafNode.NodeName%3AEPOEventFilterDesc.Name%3AEPOEvents.SourceIPV4%3AEPOLeafNode.os%3AEPOEvents.AnalyzerEngineVersion%3AEPOEvents.AnalyzerDATVersion&amp;orion.table.order=az&amp;orion.table.order.by=EPOLeafNode.NodeName%3AEPOEventFilterDesc.Name%3AEPOEvents.SourceIPV4%3AEPOLeafNode.os%3AEPOEvents.AnalyzerEngineVersion%3AEPOEvents.AnalyzerDATVersion</table-uri>
+                    <condition-uri>query:condition?orion.requied.sexp=%28+where+%28+newerThan+EPOEvents.DetectedUTC+7862400000++%29+%29&amp;orion.condition.sexp=%28+where+%28+threatcategory_belongs+EPOEvents.ThreatCategory+%22av%22+%29+%29</condition-uri>
+                    <summary-uri>query:summary?orion.sum.query=true&amp;line.count.title=EPOEvents&amp;orion.query.type=line.line&amp;line.title=EPOEvents.DetectedUTC&amp;orion.sum.group.by=EPOEvents.DetectedUTC&amp;orion.sum.time.cols=true&amp;orion.sum.time.unit=week&amp;orion.sum.order=oldest&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+                  </query>
+                </entry>
+                <entry>
+                  <string>queryName</string>
+                  <string>Malware Detection History</string>
+                </entry>
+                <entry>
+                  <string>ReportElementType</string>
+                  <string>queryChart</string>
+                </entry>
+                <entry>
+                  <string>showElement</string>
+                  <string>chart</string>
+                </entry>
+                <entry>
+                  <string>showLabel</string>
+                  <string>true</string>
+                </entry>
+              </ReportElement>
+              <ReportElement id="15">
+                <entry>
+                  <string>Query</string>
+                  <query id="17">
+                    <dictionary id="18"/>
+                    <name>Threat Events in the Last 2 Weeks</name>
+                    <description>This chart shows the trend of threat event generation for the last 2 weeks.</description>
+                    <target>EPOEvents</target>
+                    <table-uri>query:table?orion.table.columns=EPOEvents.ReceivedUTC%3AEPOEvents.ThreatEventID%3AEPOEvents.TargetHostName%3AEPOEvents.ThreatName&amp;orion.table.order=az&amp;orion.table.order.by=EPOEvents.ReceivedUTC%3AEPOEvents.ThreatEventID%3AEPOEvents.TargetHostName%3AEPOEvents.ThreatName</table-uri>
+                    <condition-uri>query:condition?orion.requied.sexp=%28+where+%28+newerThan+EPOEvents.ReceivedUTC+1209600000++%29+%29&amp;orion.condition.sexp=%28+where+%28+threatcategory_not_belongs+EPOEvents.ThreatCategory+%22ops%22+%29+%29</condition-uri>
+                    <summary-uri>query:summary?orion.sum.query=true&amp;orion.query.type=line.line&amp;orion.sum.group.by=EPOEvents.ReceivedUTC&amp;orion.sum.time.cols=true&amp;orion.sum.time.unit=day&amp;orion.sum.order=oldest&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+                  </query>
+                </entry>
+                <entry>
+                  <string>queryName</string>
+                  <string>Threat Events in the Last 2 Weeks</string>
+                </entry>
+                <entry>
+                  <string>ReportElementType</string>
+                  <string>queryChart</string>
+                </entry>
+                <entry>
+                  <string>showElement</string>
+                  <string>both</string>
+                </entry>
+                <entry>
+                  <string>showLabel</string>
+                  <string>true</string>
+                </entry>
+              </ReportElement>
+              <ReportElement id="19">
+                <entry>
+                  <string>ReportElementType</string>
+                  <string>pageBreak</string>
+                </entry>
+              </ReportElement>
+              <ReportElement id="21">
+                <entry>
+                  <string>Query</string>
+                  <query id="23">
+                    <dictionary id="24"/>
+                    <name>Agent Communication Summary</name>
+                    <description>Displays a pie chart of managed systems indicating whether the agents have communicated with the ePO server within the past day. Click either slice to view or take actions on those systems.</description>
+                    <target>EPOLeafNode</target>
+                    <table-uri>query:table?orion.table.columns=EPOLeafNode.NodeName%3AEPOComputerProperties.UserName%3AEPOProdPropsView_EPOAGENT.productversion%3AEPOComputerProperties.IPV6%3AEPOComputerProperties.DomainName%3AEPOComputerProperties.OSVersion%3AEPOComputerProperties.OSType%3AEPOLeafNode.LastUpdate&amp;orion.table.order=az&amp;orion.table.order.by=EPOLeafNode.NodeName%3AEPOComputerProperties.UserName%3AEPOProdPropsView_EPOAGENT.productversion%3AEPOComputerProperties.IPV6%3AEPOComputerProperties.DomainName%3AEPOComputerProperties.OSVersion%3AEPOComputerProperties.OSType%3AEPOLeafNode.LastUpdate</table-uri>
+                    <condition-uri>query:condition?orion.condition.sexp=</condition-uri>
+                    <summary-uri>query:summary?bool.red.text=agent.comm.nonCompliant&amp;orion.sum.query=true&amp;bool.green.text=agent.comm.compliant&amp;orion.query.type=pie.bool&amp;bool.show.criteria=false&amp;bool.green.criteria=%28+where+%28+and+%28+newerThan+EPOLeafNode.LastUpdate+86400000++%29+%28+version_ge+EPOProdPropsView_EPOAGENT.productversion+%221%22+%29+%29+%29&amp;show.percentage=false&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+                  </query>
+                </entry>
+                <entry>
+                  <string>queryName</string>
+                  <string>Agent Communication Summary</string>
+                </entry>
+                <entry>
+                  <string>ReportElementType</string>
+                  <string>queryChart</string>
+                </entry>
+                <entry>
+                  <string>showElement</string>
+                  <string>chart</string>
+                </entry>
+                <entry>
+                  <string>showLabel</string>
+                  <string>true</string>
+                </entry>
+              </ReportElement>
+              <ReportElement id="25">
+                <entry>
+                  <string>Query</string>
+                  <query id="27">
+                    <dictionary id="28"/>
+                    <name>Inactive Agents</name>
+                    <description>Trellix Agents that have not communicated with the Trellix ePO server in the last 30 days.</description>
+                    <target>EPOLeafNode</target>
+                    <table-uri>query:table?orion.table.columns=EPOLeafNode.NodeName%3AEPOComputerProperties.IPV6%3AEPOComputerProperties.UserName%3AEPOLeafNode.LastUpdate&amp;orion.table.order=az&amp;orion.table.order.by=EPOLeafNode.NodeName%3AEPOComputerProperties.IPV6%3AEPOComputerProperties.UserName%3AEPOLeafNode.LastUpdate</table-uri>
+                    <condition-uri>query:condition?orion.condition.sexp=%28+where+%28+and+%28+olderThan+EPOLeafNode.LastUpdate+2592000000++%29+%28+eq+EPOLeafNode.ManagedState+1++%29+%29+%29</condition-uri>
+                    <summary-uri>query:summary?orion.query.type=table.table&amp;orion.sum.query=false</summary-uri>
+                  </query>
+                </entry>
+                <entry>
+                  <string>queryName</string>
+                  <string>Inactive Agents</string>
+                </entry>
+                <entry>
+                  <string>ReportElementType</string>
+                  <string>queryTable</string>
+                </entry>
+                <entry>
+                  <string>showElement</string>
+                  <string>both</string>
+                </entry>
+                <entry>
+                  <string>showLabel</string>
+                  <string>true</string>
+                </entry>
+              </ReportElement>
+            </c>
+            <list reference="8"/>
+          </UnmodifiableRandomAccessList>
+        </entry>
+        <entry>
+          <string>filters</string>
+          <list id="29"/>
+        </entry>
+      </report>
+    </entry>
+  </OrionReport>
+</list>

@@ -1,0 +1,38 @@
+<list id="1">
+  <query id="2">
+    <dictionary id="3"/>
+    <name>Claude - L2 Bar</name>
+    <description></description>
+    <target>EPOLeafNode</target>
+    <table-uri>query:table?orion.table.columns=EPOLeafNode.LastUpdate%3AEPOLeafNode.NodeName&amp;orion.table.order=az&amp;orion.table.order.by=EPOLeafNode.LastUpdate%3AEPOLeafNode.NodeName</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=</condition-uri>
+    <summary-uri>query:summary?horizontal=true&amp;orion.sum.query=true&amp;orion.query.type=bar.bar&amp;orion.sum.group.by=EPOLeafNode.AgentVersion&amp;orion.sum.order=desc&amp;orion.sum.limit.count=150&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+  <query id="4">
+    <dictionary id="5"/>
+    <name>Claude - L2 Multi</name>
+    <description></description>
+    <target>EPOLeafNode</target>
+    <table-uri>query:table?orion.table.columns=EPOLeafNode.LastUpdate%3AEPOLeafNode.NodeName&amp;orion.table.order=az&amp;orion.table.order.by=EPOLeafNode.LastUpdate%3AEPOLeafNode.NodeName</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=</condition-uri>
+    <summary-uri>query:summary?orion.query.type=summary.multigroup&amp;orion.sum.query=true&amp;orion.sum.group.by=EPOLeafNode.AgentVersion%3AEPOLeafNode.LastCommSecure&amp;orion.sum.order=desc%3Adesc&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+  <query id="6">
+    <dictionary id="7"/>
+    <name>Claude - L2 Pie</name>
+    <description></description>
+    <target>EPOLeafNode</target>
+    <table-uri>query:table?orion.table.columns=EPOLeafNode.LastUpdate%3AEPOLeafNode.NodeName&amp;orion.table.order=az&amp;orion.table.order.by=EPOLeafNode.LastUpdate%3AEPOLeafNode.NodeName</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=</condition-uri>
+    <summary-uri>query:summary?orion.sum.query=true&amp;orion.query.type=pie.pie&amp;show.percentage=false&amp;orion.sum.group.by=EPOComputerProperties.OSType&amp;orion.sum.order=desc&amp;orion.sum.limit.count=360&amp;orion.sum.aggregation=count&amp;orion.sum.aggregation.showTotal=true</summary-uri>
+  </query>
+  <query id="8">
+    <dictionary id="9"/>
+    <name>Claude - L2 Tableé</name>
+    <description></description>
+    <target>EPOLeafNode</target>
+    <table-uri>query:table?orion.table.order=asc&amp;orion.table.columns=EPOLeafNode.LastUpdate%3AEPOLeafNode.NodeName%3AEPOComputerProperties.OSVersion&amp;orion.table.order.by=EPOComputerProperties.OSVersion</table-uri>
+    <condition-uri>query:condition?orion.condition.sexp=%28+where+%28+eq+EPOLeafNode.ManagedState+1++%29+%29</condition-uri>
+    <summary-uri>query:summary?orion.query.type=table.table&amp;orion.sum.query=false</summary-uri>
+  </query>
+</list>

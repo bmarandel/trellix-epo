@@ -620,10 +620,22 @@ def rows_to_markdown(rows, labels=None, title='Query results'):
     |---|---|
     | PC01 | 2 |
     """
+    return '# ' + Policy.md_heading(title) + '\n\n' + rows_to_md_table(rows, labels)
+
+
+def rows_to_md_table(rows, labels=None):
+    """
+    Returns the rows of a query as a Markdown table without title (see
+    rows_to_markdown()).
+
+    >>> print(rows_to_md_table([{'count': 5, 'EPOAgentHandlers.DNSName': 'SRV01'}]))
+    | count | EPOAgentHandlers.DNSName |
+    |---|---|
+    | 5 | SRV01 |
+    """
     columns = list(rows[0]) if rows else list(labels or [])
     labels = labels or {}
-    lines = ['# ' + Policy.md_heading(title), '',
-             '| ' + ' | '.join(Policy.md_escape(labels.get(column, column))
+    lines = ['| ' + ' | '.join(Policy.md_escape(labels.get(column, column))
                                for column in columns) + ' |',
              '|' + '---|' * max(len(columns), 1)]
     for row in rows:

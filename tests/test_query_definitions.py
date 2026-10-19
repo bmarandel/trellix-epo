@@ -9,9 +9,10 @@ default queries of other groups with the special cases of the format (a
 tab and trailing spaces in a name, a table URI written twice by Trellix, a
 required condition, a summary without orion.sum.query, a condition URI
 without parameters, a condition with an unbalanced remainder, a summary of
-four aggregations), their ids renumbered. query_tables.json is a subset of
-core.listTables (target, name, columns) taken from the trellix-epo skill
-reference.
+four aggregations), their ids renumbered. queries_console_l2.xml holds 4
+queries created in the console (2026-10-19: empty descriptions, a non-ASCII
+name, horizontal bars, explicit sort). query_tables.json is the
+core.listTables answer of the lab (2026-10-19) for 3 of its 236 tables.
 """
 
 import doctest
@@ -29,6 +30,7 @@ from trellix_epo.squid import and_, console_sexp, eq, newer_than, or_, squid_for
 FIXTURES = Path(__file__).parent / 'fixtures'
 AGENT_MANAGEMENT = (FIXTURES / 'queries_agent_management.xml').read_bytes()
 SPECIAL = (FIXTURES / 'queries_special.xml').read_bytes()
+CONSOLE = (FIXTURES / 'queries_console_l2.xml').read_bytes()
 TABLES = (FIXTURES / 'query_tables.json').read_text(encoding='utf-8')
 
 
@@ -237,3 +239,20 @@ def test_check_server():
     single.add(query)
     assert single.check_server(epo) == ['Query "Q": column EPOLeafNode.Unknown not found.']
     assert 'NodeName' in module.table_columns(json.loads(TABLES)[0]['columns'])
+
+
+def test_queries_created_in_the_console():
+    queries = QueryDefinitionList(CONSOLE)
+    assert queries.get_xml_content() == CONSOLE
+    table = queries.get('Claude - L2 Tableé')
+    assert (table.description, table.sort, table.sort_columns) == \
+        ('', 'asc', ['EPOComputerProperties.OSVersion'])
+    # An explicit sort: the console writes orion.table.order first.
+    assert table.table.to_text().startswith('query:table?orion.table.order=asc&')
+    bar = queries.get('Claude - L2 Bar')
+    assert (bar.display, bar.summary.get('horizontal'), bar.summary.get('orion.sum.limit.count')) == \
+        ('Bar Chart', 'true', '150')
+    # A chart: the console puts LastUpdate and NodeName in its table view.
+    assert bar.columns == ['EPOLeafNode.LastUpdate', 'EPOLeafNode.NodeName']
+    assert queries.get('Claude - L2 Multi').group_by == ['EPOLeafNode.AgentVersion',
+                                                         'EPOLeafNode.LastCommSecure']

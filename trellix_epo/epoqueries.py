@@ -14,11 +14,21 @@ the columns (core.executeQuery, core.listQueries, core.listDatabases).
     rows = epo.queries.run(query)                    # [{column: value}...]
     print(rows_to_markdown(rows, epo.queries.labels(query)))
     epo.queries.run('Inactive Agents')               # a saved query, by name or id
+    epo.queries.run('Alerts', group='Change Control')  # a name used in two groups
     epo.queries.list(group='Agent Management')       # [SavedQuery...]
+    result = epo.queries.run_report(report)          # a ReportDefinition
+    result.save_to_file('report.md')                 # or report.json
 
 Server behaviours (checked on ePO 5.10 Update 7):
 - a saved query runs by id with its own columns, grouping and sort; an
   unknown id gives "Unable to locate query with ID='99,999'";
+- a saved query shown as a chart or a summary table gives its grouped rows,
+  not the table view: {"count": 140, "SCOR_EVENTS.HOST_NAME": "SRV01"}
+  (a Boolean Pie Chart: {"count": 1, "BooleanPieChart_Alias.ChartColor":
+  1}); QueryDefinition.to_query() gives the rows of the table view;
+- 11 default queries have the same name in the groups Application Control
+  and Change Control ("Alerts", "Top 10 Systems with Most Violations in the
+  Last 7 Days"...), with different conditions: give the group;
 - the queries of another database (TIE Server: TieServerSchema) fail with
   "The connection attempt failed." when that server is down;
 - core.listQueries gives the condition as the console writes it
@@ -29,7 +39,11 @@ Server behaviours (checked on ePO 5.10 Update 7):
 """
 
 import copy
+import datetime
 
+from .epo import EPOError
+from .querydefinitions import where_squid
+from .reportdefinitions import QUERY_CHART, QUERY_TABLE, ReportResult
 from .squid import Query, SavedQuery
 
 
@@ -65,33 +79,45 @@ class EPOQueries():
                 if (text in query.name.lower() or text in query.description.lower()) and
                 (group is None or query.group.lower() == group.lower())]
 
-    def get(self, query):
+    def get(self, query, group=None):
         """
         Returns a saved query by name (case sensitive) or id, or None.
 
-        Example: epo.queries.get('Inactive Agents').
+        Example: epo.queries.get('Inactive Agents'),
+        epo.queries.get('Alerts', group='Change Control').
+
+        :param: group: The query group (case insensitive), needed when
+                       several groups have a query of that name.
+        :raises: ValueError: Several queries of that name and no group.
         """
-        found = [item for item in self.list()
+        found = [item for item in self.list(group=group)
                  if (item.id == query if isinstance(query, int) else item.name == query)]
+        if len(found) > 1:
+            raise ValueError('Several queries are named "{}" (groups: {}): give the group.'.format(
+                query, ', '.join(item.group for item in found)))
         return found[0] if found else None
 
-    def require(self, query):
+    def require(self, query, group=None):
         """
         Returns a saved query by name, id or SavedQuery, or raises ValueError.
 
         Example: epo.queries.require(41).
+
+        :param: group: The query group, see get().
         """
         if isinstance(query, SavedQuery):
             return query
-        found = self.get(query)
+        found = self.get(query, group)
         if found is None:
-            raise ValueError('Unknown query: {}.'.format(query))
+            raise ValueError('Unknown query: {}{}.'.format(
+                query, ' in the group {}'.format(group) if group else ''))
         return found
 
-    def run(self, query, database=None):
+    def run(self, query, database=None, group=None):
         """
         Runs a query and returns its rows ({"Table.Column": value}, plus
-        "count" for a grouped query).
+        "count" for a grouped query: a saved chart or summary table gives
+        its grouped rows).
 
         Example: epo.queries.run(Query('EPOLeafNode').select('NodeName')),
         epo.queries.run('Inactive Agents').
@@ -99,13 +125,14 @@ class EPOQueries():
         :param: query: A Query, or a saved query (name, id or SavedQuery).
         :param: database: The registered database of a saved query of
                           another database type (core.listDatabases).
+        :param: group: The group of a saved query, see get().
         """
         if isinstance(query, Query):
             return self.epo.call('core.executeQuery', **query.params())
-        saved = self.require(query)
+        saved = self.require(query, group)
         return self.epo.call('core.executeQuery', queryId=saved.id, database=database)
 
-    def labels(self, query, database=None):
+    def labels(self, query, database=None, group=None):
         """
         Returns the console labels of the columns of a query: {"Table.Column":
         label}, read from one row with :output=verbose ({} when the query
@@ -113,6 +140,8 @@ class EPOQueries():
 
         Example: epo.queries.labels(query) gives {'EPOLeafNode.NodeName':
         'System Name', ...}.
+
+        :param: group: The group of a saved query, see get().
         """
         if isinstance(query, Query):
             # One row is enough to read the labels.
@@ -122,16 +151,86 @@ class EPOQueries():
             rows = self.epo.call('core.executeQuery', **params)
             text = self.epo.call('core.executeQuery', output='verbose', **params)
         else:
-            saved = self.require(query)
+            saved = self.require(query, group)
             rows = self.epo.call('core.executeQuery', queryId=saved.id, database=database)[:1]
             text = self.epo.call('core.executeQuery', queryId=saved.id, database=database,
                                  output='verbose')
-        if not rows:
-            return {}
-        # The rows are separated by a blank line (CRLF line ends).
-        first = text.replace('\r\n', '\n').strip().split('\n\n')[0].splitlines()
-        labels = [line.split(':', 1)[0].strip() for line in first if ':' in line]
-        return dict(zip(rows[0], labels)) if len(labels) == len(rows[0]) else {}
+        return verbose_labels(rows, text)
+
+    def run_report(self, report, labels=True, now=None):
+        """
+        Runs the queries of a report and returns its data (ReportResult, to
+        write as JSON or Markdown). The Web API can't run a report: each
+        query of the report runs as the saved query of the same name and
+        target on the server, by id (core.executeQuery queryId): the rows
+        of a table, the grouped rows of a chart, as the server gives them
+        (the charts are not drawn; a Boolean Pie Chart gives "count" and
+        BooleanPieChart_Alias.ChartColor, 1 for the rows matching its green
+        criteria, written under its Markdown table). A query the server
+        doesn't have is not run (its item gets an "error"): import the
+        report in the console (Import Definitions imports its queries too),
+        then run it again. The Runtime Parameters of the report (its
+        filters) are not applied: the result lists them as not applied.
+
+        Calls: core.listQueries, core.listDatabases when a query is of
+        another database, then core.executeQuery per query (two with the
+        labels: the console labels of the columns, read with
+        :output=verbose, for the Markdown table).
+
+        Example: epo.queries.run_report(ReportDefinitionList.load_from_file(
+        'ePO Summary Report.xml').reports[0]).save_to_file('summary.md').
+
+        :param: report: The ReportDefinition.
+        :param: labels: Read the console labels of the columns.
+        :param: now: The time of the run (datetime), now when None.
+        """
+        saved = self.list()
+        databases = None
+        run_at = (now or datetime.datetime.now()).strftime('%Y-%m-%d %H:%M')
+        items, all_labels, notes = [], {}, {}
+        for element in report.flat_elements():
+            item = {'type': element.type}
+            if element.type in (QUERY_CHART, QUERY_TABLE) and element.query is not None:
+                query = element.query
+                item['query'] = query.name
+                found = [one for one in saved if one.name == query.name and
+                         one.target == query.target]
+                if not found:
+                    item['error'] = ('Query not saved on the server: import the queries of the '
+                                     'report (Import Definitions) to run it.')
+                elif len(found) > 1:
+                    item['error'] = 'Several saved queries of that name (groups: {}).'.format(
+                        ', '.join(one.group for one in found))
+                else:
+                    one = found[0]
+                    item.update(queryId=one.id, group=one.group)
+                    database = None
+                    if one.database_type:
+                        databases = self.databases() if databases is None else databases
+                        names = [name for name, kind in databases.items()
+                                 if kind == one.database_type]
+                        database = names[0] if len(names) == 1 else None
+                    try:
+                        item['rows'] = self.epo.call('core.executeQuery', queryId=one.id,
+                                                     database=database)
+                        if labels and item['rows']:
+                            all_labels[len(items)] = verbose_labels(item['rows'], self.epo.call(
+                                'core.executeQuery', queryId=one.id, database=database,
+                                output='verbose'))
+                    except EPOError as error:
+                        item.pop('rows', None)
+                        item['error'] = str(error)
+                green = query.summary.get('bool.green.criteria')
+                if query.summary.get('orion.query.type') == 'pie.bool' and green:
+                    # BooleanPieChart_Alias.ChartColor: no label on the server.
+                    notes[len(items)] = ('ChartColor 1: the rows matching the green criteria '
+                                         '{}; 0: the others.'.format(where_squid(green)))
+            elif element.type == 'staticText':
+                item['text'] = (element.get('text') or '').replace('{datetime}', run_at)
+                item['fontSize'] = element.get('fontSize')
+            items.append(item)
+        return ReportResult(report.name, report.description or '', run_at, items, all_labels,
+                            notes, report.runtime_columns())
 
     def databases(self):
         """
@@ -143,3 +242,20 @@ class EPOQueries():
         """
         return {item['name']: item.get('databaseType') or ''
                 for item in self.epo.call('core.listDatabases')}
+
+
+def verbose_labels(rows, text):
+    """
+    Returns the console labels of the columns of a query ({column: label})
+    from its :output=verbose answer: the first row is "Label: value" lines,
+    the rows separated by a blank line (CRLF line ends); {} when there is no
+    row or the labels don't match the columns.
+
+    >>> verbose_labels([{'EPOLeafNode.NodeName': 'PC01'}], 'System Name: PC01\\r\\n\\r\\n')
+    {'EPOLeafNode.NodeName': 'System Name'}
+    """
+    if not rows:
+        return {}
+    first = text.replace('\r\n', '\n').strip().split('\n\n')[0].splitlines()
+    labels = [line.split(':', 1)[0].strip() for line in first if ':' in line]
+    return dict(zip(rows[0], labels)) if len(labels) == len(rows[0]) else {}

@@ -531,7 +531,8 @@ class QueryDefinition():
     def to_xml(self, first_id, indent='  '):
         """
         Returns the <query> element as XStream writes it, its ids numbered
-        from first_id (query, then its dictionary).
+        from first_id (query, then its dictionary), at the indentation indent
+        (its lines two spaces further).
 
         >>> print(QueryDefinition('Q & A', 'T', ['A'], description="It's").to_xml(2))
           <query id="2">
@@ -544,7 +545,7 @@ class QueryDefinition():
             <summary-uri>query:summary?orion.query.type=table.table&amp;orion.sum.query=false</summary-uri>
           </query>
         """
-        inner = indent * 2
+        inner = indent + '  '
         lines = ['{}<query id="{}">'.format(indent, first_id),
                  '{}<dictionary id="{}"/>'.format(inner, first_id + 1)]
         for tag, text in (('name', self.name), ('description', self.description),

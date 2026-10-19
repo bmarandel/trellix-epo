@@ -126,6 +126,23 @@ def test_saved_queries():
         FakeServer(ok(SAVED)).queries.require('Nope')
 
 
+def test_saved_query_name_in_two_groups():
+    # "Alerts" exists in Application Control and Change Control.
+    name = 'Top 10 Systems with Most Violations in the Last 7 Days'
+    with pytest.raises(ValueError, match='Several queries are named .* give the group'):
+        FakeServer(ok(SAVED)).queries.get(name)
+    epo = FakeServer(ok(SAVED), ok(SAVED))
+    application, change = (epo.queries.get(name, group=group)
+                           for group in ('Application Control', 'change control'))
+    assert (application.group, change.group) == ('Application Control', 'Change Control')
+    assert application.id != change.id
+    with pytest.raises(ValueError, match='Unknown query: Inactive Agents in the group Change Control'):
+        FakeServer(ok(SAVED)).queries.require('Inactive Agents', 'Change Control')
+    epo = FakeServer(ok(SAVED), ok('[{"count": 140, "SCOR_EVENTS.HOST_NAME": "PC01"}]'))
+    assert epo.queries.run(name, group='Change Control')[0]['count'] == 140
+    assert epo.requests[1] == ('core.executeQuery', {'queryId': str(change.id), ':output': 'json'})
+
+
 def test_run_a_saved_query_and_labels():
     epo = FakeServer(ok(SAVED), ok(INACTIVE))
     rows = epo.queries.run('Inactive Agents')
@@ -154,3 +171,79 @@ def test_databases_and_markdown():
     assert text.count('\n') == 3 + 361
     assert '| Agent Management | Inactive Agents | 41 | EPOLeafNode |' in text
     assert rows_to_markdown([], title='Empty').endswith('|---|')
+
+
+def test_run_report():
+    # ePO Summary Report: its 4 queries are saved queries of the lab.
+    from trellix_epo import ReportDefinitionList
+    import datetime
+    report = ReportDefinitionList(
+        (FIXTURES / 'reports_epo_summary.xml').read_bytes()).reports[0]
+    epo = FakeServer(ok(SAVED), ok('[]'), ok('[{"count": 3, "EPOEvents.ReceivedUTC": "2026-10-19"}]'),
+                     ok('count: 3\r\nEvent Received Time: 2026-10-19\r\n\r\n'), ok('[]'),
+                     ok(INACTIVE), ok(VERBOSE))
+    result = epo.queries.run_report(report, now=datetime.datetime(2026, 10, 19, 21, 30))
+    commands = [command for command, _ in epo.requests]
+    assert commands == ['core.listQueries'] + ['core.executeQuery'] * 6
+    assert epo.requests[1][1] == {'queryId': '19', ':output': 'json'}
+    assert epo.requests[3][1][':output'] == 'verbose'
+    items = result.elements
+    assert items[0] == {'type': 'staticText', 'text': 'ePO Summary', 'fontSize': '14'}
+    assert items[1] == {'type': 'queryChart', 'query': 'Malware Detection History', 'queryId': 19,
+                        'group': 'Detections and Compliance', 'rows': []}
+    assert items[2]['rows'] == [{'count': 3, 'EPOEvents.ReceivedUTC': '2026-10-19'}]
+    assert items[-1]['query'] == 'Inactive Agents' and len(items[-1]['rows']) == 2
+    # JSON: the rows of the server, untouched.
+    data = json.loads(result.to_json())
+    assert data['report'] == 'ePO Summary Report' and data['runAt'] == '2026-10-19 21:30'
+    assert data['elements'][-1]['rows'] == json.loads(INACTIVE)
+    # Markdown: a table per query, the console labels as headers.
+    text = result.to_markdown()
+    assert text.startswith('# ePO Summary Report\n\nA report showing a high-level summary')
+    assert '### Malware Detection History\n\nNo data.' in text
+    assert '| count | Event Received Time |' in text
+    assert '| System Name |' in text and '| ubuntud01 |' in text
+    assert '\n---\n' in text
+    # Agent Communication Summary is a Boolean Pie Chart: its green criteria under the table.
+    assert 'ChartColor 1: the rows matching the green criteria (and (newerThan ' \
+        'EPOLeafNode.LastUpdate 86400000) (version\\_ge ' in text
+    assert 'ChartColor' not in result.to_json()
+    assert repr(result) == "<ReportResult 'ePO Summary Report': 4 query(ies) run, 0 not run>"
+    assert 'runtimeParametersNotApplied' not in data and 'not applied' not in text
+
+
+def test_run_report_runtime_parameters_not_applied():
+    from trellix_epo import QueryDefinition, ReportDefinition, ReportElement
+    report = ReportDefinition('R', elements=[ReportElement.page_break()],
+                              filters=['queryChart:::EPOComputerProperties.OSType'])
+    result = FakeServer(ok(SAVED)).queries.run_report(report)
+    assert result.to_dict()['runtimeParametersNotApplied'] == ['EPOComputerProperties.OSType']
+    assert 'Runtime parameters of the report, not applied: EPOComputerProperties.OSType.' in \
+        result.to_markdown()
+
+
+def test_run_report_queries_not_run():
+    from trellix_epo import QueryDefinition, ReportDefinition, ReportElement, ReportGrid
+    edr = QueryDefinition('Claude - Not saved', 'EPOLeafNode', ['NodeName'])
+    tie = QueryDefinition('TIE Used Malicious Files', 'TieServerSchema.fileJoined', ['x'])
+    report = ReportDefinition('R', elements=[
+        ReportGrid([ReportElement.query_chart(edr)]), ReportElement.query_table(tie),
+        ReportElement.static_text('At {datetime}', font_size=8)])
+    epo = FakeServer(ok(SAVED), ok(DATABASES),
+                     'Error 0 :\r\nThe connection attempt failed.')
+    result = epo.queries.run_report(report, labels=False)
+    assert [command for command, _ in epo.requests] == [
+        'core.listQueries', 'core.listDatabases', 'core.executeQuery']
+    assert epo.requests[2][1]['queryId'] == '269' and epo.requests[2][1]['database'] == \
+        'TIE Server 192.168.100.21'
+    assert result.elements[0]['error'].startswith('Query not saved on the server')
+    assert 'connection attempt failed' in result.elements[1]['error']
+    assert result.elements[2]['text'].startswith('At 20')
+    assert '> Not run: Query not saved on the server' in result.to_markdown()
+    assert '#### ' not in result.to_markdown() and '### At 20' in result.to_markdown()
+    # Two saved queries of the same name and target: not run.
+    alerts = QueryDefinition('Alerts', 'SCOR_ALERTS', ['x'])
+    epo = FakeServer(ok(SAVED))
+    item = epo.queries.run_report(ReportDefinition('R', elements=[
+        ReportElement.query_table(alerts)])).elements[0]
+    assert item['error'].startswith('Several saved queries of that name (groups: ')
