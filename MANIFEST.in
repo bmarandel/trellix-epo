@@ -1,2 +1,5 @@
 include LICENSE
 include trellix_epo/ta/*.ca
+include README.md
+include HOW-TO-WORK-WITH-EPO.md
+include HOW-TO-WORK-WITH-POLICIES.md
