@@ -1,0 +1,19 @@
+[
+ {
+  "outgoingBridges": [],
+  "ipAddress": "192.168.100.20",
+  "bridges": [],
+  "publishedHostname": "W2022EPO510",
+  "hostname": "W2022EPO510",
+  "connectionLimit": 50000,
+  "port": 8883,
+  "ttlMins": 60,
+  "hubName": "",
+  "epoName": "W2022EPO510",
+  "startTime": 1792424898,
+  "id": "{11111111-2222-3333-4444-555555555555}",
+  "incomingBridges": [],
+  "dxlBrokerVersion": "6.1.3.55",
+  "status": "CONNECTED"
+ }
+]

@@ -6,8 +6,10 @@
 """
 This module defines EPOServer, the server settings operations of EPOClient
 (epo.server): the Agent Handlers, the Virtual MAC Vendors, the registered
-servers, and the custom agent install package (agentmgmt.* and
-ComputerMgmt.* commands).
+servers, the custom agent install package (agentmgmt.* and
+ComputerMgmt.* commands), and the thin server commands: version, sharing
+of policies and client tasks, directory synchronization, LDAP cache,
+Support Center, certificate revocation list.
 
     epo.server.agent_handlers()                         # [AgentHandler...]
     epo.server.add_mac_vendor('00059A', 'Cisco VPN')    # MacVendor
@@ -31,8 +33,24 @@ Server behaviours handled here (checked on ePO 5.10 Update 7):
   in the Audit Log: the methods read the vendor back;
 - createCustomInstallPackageCmd answers "Your custom agent package is
   located here: <path on the server>" (the path is returned); the Web API
-  can't delete the package.
+  can't delete the package;
+- epo.getVersion gives "5.10.0", with showUpdate=true "23" on 5.10 Update
+  7 (not the Update number);
+- policy.syncShared and clienttask.syncShared answer "No Registered
+  Servers participating in sharing" when no server shares;
+- epo.syncDirectory and epo.entraid.syncDirectory require the sync points
+  (group ids) although their help gives "All synchronized groups" by
+  default: "Error, sync point list null"; a group without sync: "Error, no
+  sync points were found";
+- ldap.populateCache answers true, also for an unknown registered server;
+- not run on the lab (they change it, or need what the lab hasn't):
+  SC.DownloadProductInfoCommand (downloads from the Internet),
+  SC.PurgeCommand (purges Support Center data), console.cert.updatecrl
+  (implemented by console.updateCRL, needs a CRL file), the directory
+  synchronizations with sync points (no Active Directory on the lab).
 """
+
+import os
 
 from .epo import EPOError
 from .squid import Query
@@ -270,3 +288,86 @@ class EPOServer():
                                ahId=self.agent_handler_id(agent_handler),
                                fallBackAhId=self.agent_handler_id(fallback_agent_handler))
         return _package_path(answer)
+
+    # ------------------------ Thin server commands ------------------------
+    def version(self, update=False):
+        """
+        Returns the ePO version (epo.getVersion), e.g. '5.10.0', or with
+        update=True the value of showUpdate ('23' on 5.10 Update 7).
+
+        Example: epo.server.version().
+        """
+        return str(self.epo.call('epo.getVersion', showUpdate='true' if update else None)).strip()
+
+    def sync_shared_policies(self):
+        """
+        Publishes the shared policies to the registered servers that share
+        them (policy.syncShared) and returns the answer ("No Registered
+        Servers participating in sharing" when there is none).
+        """
+        return str(self.epo.call('policy.syncShared')).strip()
+
+    def sync_shared_client_tasks(self):
+        """
+        Publishes the shared client tasks to the registered servers that
+        share them (clienttask.syncShared) and returns the answer.
+        """
+        return str(self.epo.call('clienttask.syncShared')).strip()
+
+    def sync_directory(self, groups, entra_id=False):
+        """
+        Synchronizes the System Tree groups that have a synchronization with
+        Active Directory (epo.syncDirectory) or Entra ID
+        (epo.entraid.syncDirectory). Not run on the lab (no directory).
+
+        Example: epo.server.sync_directory(['Workstations']).
+
+        :param: groups: The synchronization points: group paths, ids or Group
+                        objects (required: the server refuses an empty list
+                        although its help gives all the groups).
+        :param: entra_id: Use the Entra ID synchronization.
+        :raise: EPOError: "Error, no sync points were found" for groups
+                          without synchronization.
+        """
+        items = [groups] if isinstance(groups, (str, int)) else list(groups)
+        if not items:
+            raise ValueError('At least one synchronization point (group) is required.')
+        ids = [self.epo.groups.require(item).id for item in items]
+        command = 'epo.entraid.syncDirectory' if entra_id else 'epo.syncDirectory'
+        return self.epo.call(command, syncPointList=','.join(str(item) for item in ids))
+
+    def populate_ldap_cache(self, registered_server=None):
+        """
+        Rediscovers the domains of the LDAP registered servers
+        (ldap.populateCache), of all of them when None; the server answers
+        true, also for an unknown server.
+        """
+        return self.epo.call('ldap.populateCache', rsName=registered_server)
+
+    def download_support_center_product_info(self):
+        """
+        Downloads the product information of Support Center from the Trellix
+        servers into the ePO database (SC.DownloadProductInfoCommand). Not
+        run on the lab.
+        """
+        return self.epo.call('SC.DownloadProductInfoCommand')
+
+    def purge_support_center(self):
+        """
+        Runs the Support Center purge (SC.PurgeCommand). Not run on the lab.
+        """
+        return self.epo.call('SC.PurgeCommand')
+
+    def update_crl(self, crl_file):
+        """
+        Updates the certificate revocation list of the console
+        (console.cert.updatecrl) with a CRL file uploaded from here. Not run
+        on the lab.
+
+        :param: crl_file: The path of the CRL file.
+        """
+        with open(crl_file, 'rb') as file:
+            content = file.read()
+        return self.epo.call('console.cert.updatecrl',
+                             files={'crlFile': (os.path.basename(crl_file), content)})
+

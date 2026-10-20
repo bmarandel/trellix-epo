@@ -768,6 +768,14 @@ epo.repository.agent_package('Linux').deployment_path   # 'Current/EPOAGENT3700L
   some agents may be off.
 - `deploy_agent()` sends the password to the ePO server only; the library
   doesn't keep it.
+- `epo.server` also wraps the thin server commands: `version()`,
+  `sync_shared_policies()`, `sync_shared_client_tasks()`,
+  `sync_directory(groups, entra_id=False)` (the synchronization points
+  are required, although the server help says otherwise),
+  `populate_ldap_cache()`, `download_support_center_product_info()`,
+  `purge_support_center()`, `update_crl(file)`. The last three and the
+  directory synchronizations were not run on the lab (no Active
+  Directory; they change the server).
 
 ### Product deployments
 
@@ -812,6 +820,95 @@ epo.deployments.delete([deployment])              # also its client task and tag
   `EPOError`.
 - `every_policy_enforcement` ("Run at every policy enforcement") is stored
   by the server but neither shown nor editable on the console 5.10 page.
+
+### DXL and TIE
+
+`epo.dxl` reads the Data Exchange Layer fabric (brokers, registered
+services, a client, the DXL client of the ePO server, the fabric health);
+`epo.tie` sets enterprise reputations of files and certificates in Threat
+Intelligence Exchange and the System Health Indicator of systems.
+
+```python
+from trellix_epo import EPOClient, FileReputation, CertReputation, brokers_to_markdown
+from trellix_epo.tie import KNOWN_MALICIOUS, KNOWN_TRUSTED, COMPROMISED
+
+epo = EPOClient.from_environment()
+
+print(brokers_to_markdown(epo.dxl.brokers()))
+epo.dxl.services('/mcafee/service/tie/management')   # [DXLService...]
+epo.dxl.client('{6666...}')                      # None when not connected
+
+epo.tie.set_reputations(
+    [FileReputation(KNOWN_MALICIOUS, sha256='39d1...', name='bad.exe', comment='IR 42')],
+    [CertReputation(KNOWN_TRUSTED, sha1='de2f...', public_key_sha1='7e1a...')])
+epo.tie.set_health(['PC01'], COMPROMISED)            # System Health Indicator
+epo.tie.health()                                     # [{system, state, label, modified}]
+```
+
+- A hash is given in hexadecimal or Base64 (the Web API takes Base64) and
+  the level is one of the TIE levels (`TRUST_LEVELS`): the server answers
+  the same "Error processing Reputation" for any invalid input, the
+  library checks them first.
+- The commands that change the fabric (certificate authorities, topology,
+  hubs, DXL policies) are left out. The `tie.remove*Reputations` commands
+  can't be used through the Web API (their parameter is a Java set): reset
+  a reputation in the TIE console.
+- The reputations are read with SQUID on the TIE database (the
+  `TieServerSchema` tables of the default "Threat Intelligence Exchange"
+  queries, `epo.queries.run(...)` with `database=`).
+
+### Solidcore server side
+
+`epo.solidcore` schedules the update windows of Application and Change
+Control on systems (the SC: Begin / End Update Mode client tasks), reads
+the CPE values, imports the inventory of a system and runs the content
+update (the Rule Groups are read and written with the `sc` package and
+`EPOClient.find_rule_groups()`).
+
+```python
+import datetime
+from trellix_epo import EPOClient
+
+epo = EPOClient.from_environment()
+
+begin = epo.solidcore.begin_update(['PC01'], 'CHG-1234', datetime.datetime(2026, 12, 31, 23, 0))
+end = epo.solidcore.end_update(['PC01'], 'CHG-1234', datetime.datetime(2026, 12, 31, 23, 30))
+epo.solidcore.delete_update_tasks([begin, end])     # Begin/End Update tasks only
+epo.solidcore.import_inventory('PC01', 'PC01_inventory.xml')   # sadmin ls -rax > ...
+epo.solidcore.cpe(found_method='canonical')         # [] when there is none
+```
+
+- The workflow id (change ticket) is required, the time is the local time
+  of the systems; each window is an "Auto: Begin/End Update Mode ..."
+  client task assigned to the systems.
+- The refusals of the server ("success": false in an OK answer) are raised
+  as `EPOError`.
+
+### Issues
+
+`epo.issues` lists, creates, updates and deletes the issues of ePO (Menu >
+Automation > Issues) and purges the closed issues before a date.
+
+```python
+import datetime
+from trellix_epo import EPOClient, issues_to_markdown
+
+epo = EPOClient.from_environment()
+
+issue = epo.issues.create('Patch PC01', 'KB123 missing', priority='HIGH', severity='MEDIUM',
+                          due=datetime.datetime(2026, 12, 31, 18, 0), assignee='admin')
+epo.issues.update(issue, state='CLOSED', resolution='FIXED')   # the other fields are kept
+print(issue.to_markdown())                                      # with its activity log
+print(issues_to_markdown(epo.issues.list()))
+epo.issues.purge_closed(datetime.datetime(2026, 1, 1))          # closed issues before the date
+```
+
+- The values are checked here (the server answers Java exceptions); an
+  unknown type becomes Basic and an unknown assignee is kept as a text by
+  the server.
+- The due date can't be cleared; an empty assignee clears it.
+- `purge_closed()` requires a date: with an age the server ignores it and
+  deletes every closed issue.
 
 ### Policy documentation (Markdown)
 

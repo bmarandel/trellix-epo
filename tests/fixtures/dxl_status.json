@@ -1,0 +1,121 @@
+{
+ "connected": true,
+ "keepAliveInterval": 1800,
+ "productVersion": "6.1.3.55",
+ "subscriptions": [
+  "/mcafee/client/{66666666-7777-8888-9999-000000000000}",
+  "/mcafee/event/client/bulk_response",
+  "/mcafee/event/client/response",
+  "/mcafee/event/dxl/ipe/tokens/request",
+  "/mcafee/event/epo/dxl/compinfo",
+  "/mcafee/event/epo/dxl/state",
+  "/mcafee/event/tie/cert/repchange/broadcast",
+  "/mcafee/event/tie/file/repchange/broadcast",
+  "/mcafee/event/tie/management/ca/init-sync",
+  "/mcafee/event/tie/management/ca/share",
+  "/mcafee/event/tie/management/topology/changed",
+  "/mcafee/event/tie/management/topology/init-sync",
+  "/mcafee/event/tie/management/topology/share",
+  "/mcafee/service/epo/command/{66666666-7777-8888-9999-000000000000}/#",
+  "/mcafee/service/epo/token/iam/registration/v2/{66666666-7777-8888-9999-000000000000}",
+  "/mcafee/service/epo/token/iam/registration/{66666666-7777-8888-9999-000000000000}",
+  "/mcafee/service/tie/management/ca/get",
+  "/mcafee/service/tie/management/csr"
+ ],
+ "currentBroker": {
+  "uniqueId": "{11111111-2222-3333-4444-555555555555}",
+  "hostName": "W2022EPO510",
+  "ipAddress": "192.168.100.20",
+  "port": "8883",
+  "protocol": "ssl"
+ },
+ "unauthorizedSubscriptions": [
+  "/mcafee/event/dxl/ipe/connector/status",
+  "/mcafee/event/dxl/ipe/tokens/response",
+  "/mcafee/event/external/file/report",
+  "/mcafee/service/tie/cert/agents",
+  "/mcafee/service/tie/cert/info",
+  "/mcafee/service/tie/cert/prevalence/update",
+  "/mcafee/service/tie/cert/reputation",
+  "/mcafee/service/tie/cert/reputation/forward",
+  "/mcafee/service/tie/cert/reputation/set",
+  "/mcafee/service/tie/cert/reputation/set/bulk",
+  "/mcafee/service/tie/cert/search",
+  "/mcafee/service/tie/cert/update_metadata",
+  "/mcafee/service/tie/cert/update_metadata/forward",
+  "/mcafee/service/tie/file/agents",
+  "/mcafee/service/tie/file/info",
+  "/mcafee/service/tie/file/prevalence/update",
+  "/mcafee/service/tie/file/reputation",
+  "/mcafee/service/tie/file/reputation/forward",
+  "/mcafee/service/tie/file/reputation/get",
+  "/mcafee/service/tie/file/reputation/set",
+  "/mcafee/service/tie/file/reputation/set/bulk",
+  "/mcafee/service/tie/file/search",
+  "/mcafee/service/tie/file/update_metadata",
+  "/mcafee/service/tie/file/update_metadata/forward",
+  "/mcafee/service/tie/file/url/reputation/add",
+  "/mcafee/service/tie/management/cleanup/exec",
+  "/mcafee/service/tie/management/health",
+  "/mcafee/service/tie/reputation/reset/file/atd",
+  "/mcafee/service/tie/reputation/reset/file/external",
+  "/mcafee/service/tie/reputation/updates",
+  "/mcafee/service/tie/sandbox/polling/request",
+  "/mcafee/service/tie/stats/report",
+  "/mcafee/service/tie/writecommand"
+ ],
+ "requestQueueSize": 0,
+ "registeredServices": [
+  {
+   "registrationTime": 1792446745,
+   "serviceType": "/mcafee/service/tie/management",
+   "metadata": null,
+   "ttlMins": 60,
+   "requestTopics": [
+    "/mcafee/service/tie/management/ca/get",
+    "/mcafee/service/tie/management/csr"
+   ],
+   "serviceGuid": "{db9e02e1-de17-4d8b-973a-d7856ecf9c96}",
+   "requestChannels": [
+    "/mcafee/service/tie/management/ca/get",
+    "/mcafee/service/tie/management/csr"
+   ],
+   "serviceId": "{db9e02e1-de17-4d8b-973a-d7856ecf9c96}"
+  },
+  {
+   "registrationTime": 1792446708,
+   "serviceType": "/mcafee/service/epo/commands",
+   "metadata": {
+    "epoGuid": "{66666666-7777-8888-9999-000000000000}"
+   },
+   "ttlMins": 60,
+   "requestTopics": [
+    "/mcafee/service/epo/command/{66666666-7777-8888-9999-000000000000}/#"
+   ],
+   "serviceGuid": "{8632f96c-cd8e-47f8-9180-51337d0513f3}",
+   "requestChannels": [
+    "/mcafee/service/epo/command/{66666666-7777-8888-9999-000000000000}/#"
+   ],
+   "serviceId": "{8632f96c-cd8e-47f8-9180-51337d0513f3}"
+  },
+  {
+   "registrationTime": 1792446708,
+   "serviceType": "/mcafee/service/epo/token/iam/registration",
+   "metadata": {
+    "epoGuid": "{66666666-7777-8888-9999-000000000000}"
+   },
+   "ttlMins": 60,
+   "requestTopics": [
+    "/mcafee/service/epo/token/iam/registration/v2/{66666666-7777-8888-9999-000000000000}",
+    "/mcafee/service/epo/token/iam/registration/{66666666-7777-8888-9999-000000000000}"
+   ],
+   "serviceGuid": "{1c53fcae-b7cc-4188-a96c-e00ea4dacf8b}",
+   "requestChannels": [
+    "/mcafee/service/epo/token/iam/registration/v2/{66666666-7777-8888-9999-000000000000}",
+    "/mcafee/service/epo/token/iam/registration/{66666666-7777-8888-9999-000000000000}"
+   ],
+   "serviceId": "{1c53fcae-b7cc-4188-a96c-e00ea4dacf8b}"
+  }
+ ],
+ "uniqueId": "{66666666-7777-8888-9999-000000000000}"
+}

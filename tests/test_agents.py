@@ -17,6 +17,7 @@ import pytest
 
 from trellix_epo import server as module
 from trellix_epo import eposerver as operations
+from trellix_epo.epo import EPOError
 from trellix_epo import (EPOClient, AgentHandler, MacVendor, Package,
                          agent_handlers_to_markdown, mac_vendors_to_markdown)
 
@@ -216,3 +217,22 @@ def test_transfer():
     epo = FakeServer(ok(SERVERS))
     with pytest.raises(ValueError, match='Unknown registered server: EPO-NOPE'):
         epo.systems.transfer(14, 'EPO-NOPE')
+
+
+def test_thin_server_commands():
+    # Answers of the lab (2026-10-20): no server shares, no directory sync.
+    epo = FakeServer('OK:\r\n5.10.0\r\n', 'OK:\r\n23\r\n',
+                     'OK:\r\nNo Registered Servers participating in sharing\r\n',
+                     'OK:\r\nNo Registered Servers participating in sharing\r\n', ok(True))
+    assert (epo.server.version(), epo.server.version(update=True)) == ('5.10.0', '23')
+    assert epo.requests[1][1] == {'showUpdate': 'true'}
+    assert epo.server.sync_shared_policies().startswith('No Registered Servers')
+    assert epo.server.sync_shared_client_tasks().startswith('No Registered Servers')
+    assert epo.server.populate_ldap_cache() is True and epo.requests[-1][1] == {}
+    # The sync points are required (the server refuses an empty list).
+    with pytest.raises(ValueError, match='At least one synchronization point'):
+        FakeServer().server.sync_directory([])
+    epo = FakeServer(ok(GROUPS), 'Error 0 :\r\nError, no sync points were found\r\n')
+    with pytest.raises(EPOError, match='no sync points were found'):
+        epo.server.sync_directory('Workstations')
+    assert epo.requests[1] == ('epo.syncDirectory', {'syncPointList': '6'})

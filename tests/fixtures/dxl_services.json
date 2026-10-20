@@ -1,0 +1,114 @@
+[
+ {
+  "registrationTime": 1792446745,
+  "serviceType": "/mcafee/service/tie/management",
+  "unauthorizedTopics": [],
+  "brokerId": "{11111111-2222-3333-4444-555555555555}",
+  "metadata": {},
+  "clientId": "{66666666-7777-8888-9999-000000000000}",
+  "clientGuid": "{66666666-7777-8888-9999-000000000000}",
+  "unauthorizedChannels": [],
+  "requestTopics": [
+   "/mcafee/service/tie/management/csr",
+   "/mcafee/service/tie/management/ca/get"
+  ],
+  "requestChannels": [
+   "/mcafee/service/tie/management/csr",
+   "/mcafee/service/tie/management/ca/get"
+  ],
+  "local": true,
+  "ttlMins": 60,
+  "brokerGuid": "{11111111-2222-3333-4444-555555555555}",
+  "serviceGuid": "{db9e02e1-de17-4d8b-973a-d7856ecf9c96}",
+  "serviceId": "{db9e02e1-de17-4d8b-973a-d7856ecf9c96}"
+ },
+ {
+  "registrationTime": 1792446708,
+  "serviceType": "/mcafee/service/epo/commands",
+  "unauthorizedTopics": [],
+  "brokerId": "{11111111-2222-3333-4444-555555555555}",
+  "metadata": {
+   "epoGuid": "{66666666-7777-8888-9999-000000000000}"
+  },
+  "clientId": "{66666666-7777-8888-9999-000000000000}",
+  "clientGuid": "{66666666-7777-8888-9999-000000000000}",
+  "unauthorizedChannels": [],
+  "requestTopics": [
+   "/mcafee/service/epo/command/{66666666-7777-8888-9999-000000000000}/#"
+  ],
+  "requestChannels": [
+   "/mcafee/service/epo/command/{66666666-7777-8888-9999-000000000000}/#"
+  ],
+  "local": true,
+  "ttlMins": 60,
+  "brokerGuid": "{11111111-2222-3333-4444-555555555555}",
+  "serviceGuid": "{8632f96c-cd8e-47f8-9180-51337d0513f3}",
+  "serviceId": "{8632f96c-cd8e-47f8-9180-51337d0513f3}"
+ },
+ {
+  "registrationTime": 1792446708,
+  "serviceType": "/mcafee/service/epo/token/iam/registration",
+  "unauthorizedTopics": [],
+  "brokerId": "{11111111-2222-3333-4444-555555555555}",
+  "metadata": {
+   "epoGuid": "{66666666-7777-8888-9999-000000000000}"
+  },
+  "clientId": "{66666666-7777-8888-9999-000000000000}",
+  "clientGuid": "{66666666-7777-8888-9999-000000000000}",
+  "unauthorizedChannels": [],
+  "requestTopics": [
+   "/mcafee/service/epo/token/iam/registration/{66666666-7777-8888-9999-000000000000}",
+   "/mcafee/service/epo/token/iam/registration/v2/{66666666-7777-8888-9999-000000000000}"
+  ],
+  "requestChannels": [
+   "/mcafee/service/epo/token/iam/registration/{66666666-7777-8888-9999-000000000000}",
+   "/mcafee/service/epo/token/iam/registration/v2/{66666666-7777-8888-9999-000000000000}"
+  ],
+  "local": true,
+  "ttlMins": 60,
+  "brokerGuid": "{11111111-2222-3333-4444-555555555555}",
+  "serviceGuid": "{1c53fcae-b7cc-4188-a96c-e00ea4dacf8b}",
+  "serviceId": "{1c53fcae-b7cc-4188-a96c-e00ea4dacf8b}"
+ },
+ {
+  "registrationTime": 1792446491,
+  "serviceType": "/mcafee/service/mvisionedr",
+  "unauthorizedTopics": [],
+  "brokerId": "{11111111-2222-3333-4444-555555555555}",
+  "metadata": {},
+  "clientId": "{11111111-2222-3333-4444-555555555555}",
+  "clientGuid": "{11111111-2222-3333-4444-555555555555}",
+  "unauthorizedChannels": [],
+  "requestTopics": [
+   "/mcafee/mar/reactionResult",
+   "/mcafee/bridge/traceEventCompressed-mac",
+   "/mcafee/bridge/traceEventCompressed-linux",
+   "/mcafee/bridge/traceEventCompressed",
+   "/mcafee/mar/reactionResultErrors",
+   "/mcafee/mar/aggSearchResult",
+   "/mcafee/mar/aggSearchResultCompressed",
+   "/mcafee/mar/aggSearchResultErrors",
+   "/mcafee/mar/agent/syncDataRequest",
+   "/mcafee/mar/agent/queryErrors",
+   "/mcafee/bridge/traceDataCompressed"
+  ],
+  "requestChannels": [
+   "/mcafee/mar/reactionResult",
+   "/mcafee/bridge/traceEventCompressed-mac",
+   "/mcafee/bridge/traceEventCompressed-linux",
+   "/mcafee/bridge/traceEventCompressed",
+   "/mcafee/mar/reactionResultErrors",
+   "/mcafee/mar/aggSearchResult",
+   "/mcafee/mar/aggSearchResultCompressed",
+   "/mcafee/mar/aggSearchResultErrors",
+   "/mcafee/mar/agent/syncDataRequest",
+   "/mcafee/mar/agent/queryErrors",
+   "/mcafee/bridge/traceDataCompressed"
+  ],
+  "local": true,
+  "ttlMins": 60,
+  "brokerGuid": "{11111111-2222-3333-4444-555555555555}",
+  "serviceGuid": "{0994f3ce-3456-415c-bd36-85f4a61d9157}",
+  "serviceId": "{0994f3ce-3456-415c-bd36-85f4a61d9157}"
+ }
+]

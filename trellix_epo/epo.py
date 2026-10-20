@@ -39,6 +39,11 @@ classes and imported back without another package.
   module).
 - Product deployments: epo.deployments (EPODeployments, see the
   epodeployments module).
+- DXL fabric (read) and TIE: epo.dxl (EPODXL, see the epodxl module) and
+  epo.tie (EPOTIE, see the epotie module).
+- Solidcore server side (update windows, CPE, inventory import, content
+  update): epo.solidcore (EPOSolidcore, see the eposolidcore module).
+- Issues: epo.issues (EPOIssues, see the epoissues module).
 
 The password is kept in memory only: the library never writes it.
 EPOClient.from_environment() reads EPO_URL, EPO_USER and EPO_PASSWORD.
@@ -168,6 +173,10 @@ class EPOClient():
         self._events = None
         self._server = None
         self._deployments = None
+        self._dxl = None
+        self._tie = None
+        self._solidcore = None
+        self._issues = None
         # Only the HTTP Basic header is kept, sent with every command (the Web
         # API has no session).
         self.__authorization = 'Basic ' + base64.b64encode(
@@ -344,6 +353,55 @@ class EPOClient():
             from .epodeployments import EPODeployments
             self._deployments = EPODeployments(self)
         return self._deployments
+
+    @property
+    def dxl(self):
+        """
+        The DXL read operations (EPODXL): epo.dxl.brokers(), services(),
+        status()... see the epodxl module.
+        """
+        if self._dxl is None:
+            # Imported here: epodxl imports this module.
+            from .epodxl import EPODXL
+            self._dxl = EPODXL(self)
+        return self._dxl
+
+    @property
+    def tie(self):
+        """
+        The TIE operations (EPOTIE): epo.tie.set_reputations(),
+        set_health(), health()... see the epotie module.
+        """
+        if self._tie is None:
+            # Imported here: epotie imports this module.
+            from .epotie import EPOTIE
+            self._tie = EPOTIE(self)
+        return self._tie
+
+    @property
+    def solidcore(self):
+        """
+        The Solidcore server side operations (EPOSolidcore):
+        epo.solidcore.begin_update(), end_update(), import_inventory()...
+        see the eposolidcore module.
+        """
+        if self._solidcore is None:
+            # Imported here: eposolidcore imports this module.
+            from .eposolidcore import EPOSolidcore
+            self._solidcore = EPOSolidcore(self)
+        return self._solidcore
+
+    @property
+    def issues(self):
+        """
+        The issue operations (EPOIssues): epo.issues.list(), create(),
+        update(), delete(), purge_closed()... see the epoissues module.
+        """
+        if self._issues is None:
+            # Imported here: epoissues imports this module.
+            from .epoissues import EPOIssues
+            self._issues = EPOIssues(self)
+        return self._issues
 
     def __repr__(self):
         """

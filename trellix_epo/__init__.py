@@ -17,7 +17,8 @@ __all__ = ["constants", "policies", "validators", "ta", "es", "sc", "sir", "edrf
            "repository", "eporepository", "systemtree", "eposystemtree", "policycatalog", "epopolicies", "servertasks",
            "eposervertasks", "squid", "epoqueries", "querydefinitions", "reportdefinitions", "users",
            "epousers", "events", "epoevents", "server", "eposerver", "deployments",
-           "epodeployments"]
+           "epodeployments", "dxl", "epodxl", "tie", "epotie",
+           "eposolidcore", "issues", "epoissues"]
 
 from .constants import State, Priority, Gti, OASState, Severity, Language, SCException, SCReputation
 from .policies import Policies, Policy
@@ -83,3 +84,7 @@ from .server import (AgentHandler, MacVendor, agent_handlers_to_markdown,
                      mac_vendors_to_markdown)
 from .deployments import (ProductDeployment, DeploymentPackage, NewDeployment,
                           deployments_to_markdown)
+from .dxl import (DXLBroker, DXLService, DXLClientStatus, brokers_to_markdown,
+                  services_to_markdown)
+from .tie import FileReputation, CertReputation, TRUST_LEVELS, HEALTH_STATES
+from .issues import Issue, IssueActivity, issues_to_markdown
