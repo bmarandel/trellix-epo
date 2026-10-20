@@ -26,6 +26,7 @@ settings are in the General section):
 """
 
 from ...policies import Policy
+from .rules import CONTENT_VERSION, DISABLED, ENABLED, EVALUATE, RULES
 from ...validators import check_int, check_length
 
 
@@ -611,6 +612,35 @@ class ESATPPolicyOptions(Policy):
     def __md_level(self, level):
         return self.REPUTATIONS.get(level, level)
 
+    @classmethod
+    def md_rules(cls, posture):
+        """
+        Returns the index of the ATP rules of a rule group in Markdown: their
+        state (Enabled, Evaluate, Disabled; "mandatory" = set by Trellix) and
+        the reputation the rule sets, from the static list of the module
+        rules (ATP content CONTENT_VERSION): the policy only holds the rule
+        group.
+
+        >>> ESATPPolicyOptions.md_rules('Medium').splitlines()[0][-38:]
+        '61 Enabled, 63 Evaluate, 24 Disabled.'
+        """
+        column = list(cls.RULE_GROUPS).index(posture)
+        order = [ENABLED, EVALUATE, DISABLED]
+        rules = sorted(RULES, key=lambda rule: (order.index(rule[3][column]), rule[0]))
+        counts = ', '.join('{} {}'.format(sum(rule[3][column] == state for rule in RULES), state)
+                           for state in order)
+        lines = ['Rules of the {} rule group (ATP content {}): {}.'.format(
+            cls.RULE_GROUPS[posture], CONTENT_VERSION, counts), '',
+            '| ID | Rule | State | Reputation set |', '|---|---|---|---|']
+        for rule_id, _, reputation, states, mandatory, name in rules:
+            state = states[column] + (' (mandatory)' if mandatory[column] else '')
+            level = cls.REPUTATIONS.get(str(reputation), {99: 'Known Trusted',
+                                                          100: 'Known Trusted Installer'}.get(
+                                                              reputation, reputation or ''))
+            lines.append('| {} | {} | {} | {} |'.format(rule_id, cls.md_escape(name), state,
+                                                          level))
+        return '\n'.join(lines) + '\n'
+
     def md_sections(self):
         """
         Returns the policy content as a list of (heading, markdown) tuples,
@@ -647,6 +677,7 @@ class ESATPPolicyOptions(Policy):
                                   self.RULE_GROUPS.get(posture, posture)]])
         if posture in self.RULE_GROUP_TEXTS:
             text += '\n' + self.RULE_GROUP_TEXTS[posture] + '\n'
+            text += '\n' + self.md_rules(posture)
         sections.append(('Rule Assignment', text))
         rows = []
         for action in ['contain', 'block', 'clean']:

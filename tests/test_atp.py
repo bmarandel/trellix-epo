@@ -263,6 +263,13 @@ def test_markdown():
     assert '| Reputation source | Use only Trellix GTI |' in text
     assert '| Limit size (MB) to | 12 |' in text
     assert '| Select the rule group for this policy | Balanced |' in text
+    # The index of the rules of the rule group (static list, ATP content 1807).
+    assert 'Rules of the Balanced rule group (ATP content 1807): 61 Enabled, 63 Evaluate, ' \
+        '24 Disabled.' in text
+    assert '| 1 | Use certificate reputation to identify trusted or malicious files | ' \
+        'Enabled (mandatory) |  |' in text
+    assert '| 10 | Identify that a file is the main component of a trusted installer' in text
+    assert text.index('| Evaluate') > text.index('| Enabled')
 
     default = load(ESATPPolicyOptions, 'Demo (Monitoring)').to_markdown()
     assert '| Enable Observe mode (Events are generated but actions are not enforced) ' \
@@ -281,3 +288,13 @@ def test_markdown():
     assert '| 2 | Claude excl full | C:\\\\Tools\\\\claude\\*.exe | ' \
            '0123456789abcdef0123456789abcdef | C=US, O=CLAUDE TEST, CN=CLAUDE TEST SIGNER | ' \
            'Note line 1 |' in text
+
+
+def test_rules_index_per_rule_group():
+    # Security enables 15 rules more than Balanced (ATP content 1807).
+    security = ESATPPolicyOptions.md_rules('High')
+    assert security.startswith('Rules of the Security rule group (ATP content 1807): 76 Enabled, '
+                               '48 Evaluate, 24 Disabled.')
+    assert security.count('\n| ') == 1 + 148
+    productivity = ESATPPolicyOptions.md_rules('Low')
+    assert productivity.splitlines()[0].endswith(': 61 Enabled, 63 Evaluate, 24 Disabled.')

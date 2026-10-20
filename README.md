@@ -1027,6 +1027,13 @@ As in the console, `set_action()` refuses reputation thresholds of enabled
 actions out of order (Clean <= Block <= Contain <= Notify). Containment rules
 are given by their RuleID or console label (`ESATPPolicyDAC.RULES`).
 
+The Markdown export of the Options policy lists, under Rule Assignment, the
+ATP rules of its rule group with their state (Enabled, Evaluate, Disabled;
+"mandatory" when set by Trellix) and the reputation each rule sets: the
+policy only holds the rule group, the rules come from a static list of the
+ATP content 1807 (`trellix_epo.es.atp.rules`), updated with the library
+releases when Trellix changes the content.
+
 ### ENS Web Control
 
 ```python
