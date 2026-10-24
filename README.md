@@ -171,6 +171,66 @@ Python 3.8 or later.
 
 ## History
 
+### 2.2.0 - 2026-10-24
+
+**Added**
+- Saved queries: `QueryDefinition`, `QueryDefinitionList` and `QueryURI`
+  read the Queries & Reports "Export Definitions" file and write a file for
+  "Import Definitions" (no Web API for it; the default exports of ePO 5.10
+  Update 7 are written back byte for byte); `to_query()`, `where()` and
+  `check_server()`.
+- Reports: `ReportDefinition`, `ReportElement`, `ReportGrid`,
+  `ReportDatabase` and `ReportDefinitionList` read and write the report
+  definition files; `epo.queries.run_report()` runs the queries of a report
+  and returns a `ReportResult` (JSON or Markdown), with the Runtime
+  Parameters (`parameters=`, `tz=`) applied to the queries shown as a table.
+- Criteria builder: `Criteria` and `CriteriaCondition`
+  (`trellix_epo.criteria`), the criteria of the console builder with the
+  SQUID the server makes of them and their XML; `TagCriteria` is built on
+  it (`to_xml()`).
+- Query results: `epo.queries.run(typed=True)` converts the values by the
+  column types (dates, booleans, IPv4-mapped addresses, fast product
+  versions) and the codes of 322 enumerated columns to the console labels
+  (`squidenums`, `typed_rows()`, `value_label()`);
+  `epo.queries.iter_rows()` reads a large table page by page (the Web API
+  has no row limit). Example `query_export.py` (CSV or Markdown).
+- Queries by group (`group=` of `get`, `require`, `run`, `labels`: some
+  default queries share a name) and `epo.queries.system_ids()`, the systems
+  of a query.
+- Events: ENS details (`ThreatEvent.ens`, `ENSEventDetails`), Adaptive
+  Threat Protection details (`ThreatEvent.atp`, `ATPEventDetails`), the ENS
+  descriptions and rule names as the console shows them
+  (`events.ens_description()`, `trellix_epo.es.eventtexts`), Solidcore events
+  (`SolidcoreEvent`, `solidcore_events_to_markdown()`), the Error Codes of
+  the client events (`ClientEvent.error_label`) and the threat types.
+- Permission sets: the console labels of the rights (`permissioncatalog`,
+  `Role.section`, `Role.label`) and `PermissionSet.to_markdown()`.
+- Product deployments: `epo.deployments` (list, create, stop, resume, mark
+  finished, uninstall, delete), `NewDeployment`, `ProductDeployment`.
+- DXL and TIE: `epo.dxl` (fabric, brokers, services, health) and `epo.tie`
+  (enterprise reputations of files and certificates, GTI refresh, System
+  Health Indicator).
+- Solidcore server side: `epo.solidcore` (update windows, CPE values,
+  inventory import, content update).
+- `epo.server`: version, sharing of policies and client tasks, directory
+  synchronization, LDAP cache, Support Center, CRL update.
+- Issues: `epo.issues` (list, create, update, delete, purge of the closed
+  issues before a date).
+- ENS Adaptive Threat Protection Markdown: the rules of the policy's rule
+  group (`trellix_epo.es.atp.rules`, ATP content 1807).
+
+**Changed**
+- `TagCriteria` refuses an "or" group next to a condition on the same
+  property (the console builder can't show it).
+- The README is split: `HOW-TO-WORK-WITH-EPO.md` (Web API client and server
+  domains) and `HOW-TO-WORK-WITH-POLICIES.md` (policy objects and Markdown).
+
+**Fixed**
+- Report grids: the column widths are escaped and checked (a width could
+  add XML to the import file).
+- `squid.console_sexp()` with nested functions; the related tables of
+  `core.listTables`.
+
 ### 2.1.0 - 2026-10-18
 
 **Added**
