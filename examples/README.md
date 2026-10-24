@@ -5,13 +5,26 @@ real policy exported from the ePO Policy Catalog. Each script expects its
 own single-policy XML export (the same shape you get from extracting one
 policy out of a `Policies` collection, or from `Policy.load_from_file`).
 
-- **`agent_general_repository.py`** - McAfee Agent General and Repository
+- **`agent_general_repository.py`** - Trellix Agent General and Repository
   policies: read/adjust communication intervals, reorder and enable/disable
   repositories.
 - **`on_access_scan.py`** - ENS Threat Prevention On-Access Scan: read
   settings, raise GTI sensitivity, add a folder exclusion.
+- **`set-proc-exclusions.py`** - ENS Threat Prevention On-Access Scan: bulk
+  utility that reads a plain text list of process names or full paths (one
+  per line), adds each `.exe` as "Low Risk" in the policy's Process
+  Settings, and makes sure the Low Risk profile is set to skip scanning
+  entirely. Takes two arguments - see `python3 examples/set-proc-exclusions.py -h`.
 - **`on_demand_scan.py`** - ENS Threat Prevention On-Demand Scan: add a Full
   Scan location and a file type exclusion.
+- **`access_protection.py`** - ENS Threat Prevention Access Protection: list
+  the rules, create a user-defined rule (executables, user names, subrules),
+  block a Trellix-defined rule and add an exclusion.
+- **`exploit_prevention.py`** - ENS Threat Prevention Exploit Prevention: list
+  the exclusions and Application Protection Rules, add a File - Process -
+  Registry exclusion for a signed process and a Network IPS exclusion for a
+  scanner, create a user-defined Application Protection Rule and disable a
+  Trellix-defined one.
 - **`firewall_rules.py`** - ENS Firewall: export the rule tree as a Markdown
   report.
 - **`firewall_rule_editing.py`** - ENS Firewall Rules: print the rule tree,
@@ -25,39 +38,6 @@ policy out of a `Policies` collection, or from `Policy.load_from_file`).
   MITRE ATT&CK technique (T1046 by default, `--technique T1595.001` for
   internet facing servers) in the rule name shown by the ePO intrusion
   events. Run it again to replace the groups.
-- **`access_protection.py`** - ENS Threat Prevention Access Protection: list
-  the rules, create a user-defined rule (executables, user names, subrules),
-  block a Trellix-defined rule and add an exclusion.
-- **`policy_documentation.py`** - ENS, Trellix Agent, System Information Reporter, Solidcore and Trellix EDR with Forensics: from a
-  full product export, write one Markdown document per policy (all ENS
-  policy types) (console
-  sections, settings tables, document control section for the review and
-  approval). Takes the export file, then optionally the output folder and
-  the author name.
-- **`set-proc-exclusions.py`** - ENS Threat Prevention On-Access Scan: bulk
-  utility that reads a plain text list of process names or full paths (one
-  per line), adds each `.exe` as "Low Risk" in the policy's Process
-  Settings, and makes sure the Low Risk profile is set to skip scanning
-  entirely. Takes two arguments - see `python3 examples/set-proc-exclusions.py -h`.
-
-- **`solidcore_application_control.py`** - Solidcore Application Control
-  Rules (Windows): from a full Solidcore export, list the policies, then copy
-  one (keeping its shared Rule Groups) with an updater, a trusted directory
-  and an execution control rule added. Takes two arguments - the export file
-  and the name of the policy to copy.
-
-- **`solidcore_rule_groups_report.py`** - Markdown document of the Solidcore
-  Rule Groups of a server (a type and platform, or one Rule Group): summary
-  table, then the properties, rules (tables of the policy tabs) and the
-  policies using each Rule Group; the Rule Groups predefined by Trellix are
-  exported by name so they are documented too (`--user-defined` leaves them
-  out).
-- **`solidcore_rule_groups.py`** - Solidcore Rule Groups: create a user
-  defined Application Control Rule Group and make a policy use it; writes
-  `rule_group.xml` (for `scor.rulegroup.import`) and `policy.xml` (for
-  `policy.importPolicy`, after the Rule Group). Takes three arguments - the
-  Solidcore export, the policy name and the new Rule Group name.
-
 - **`edrf_best_practices.py`** - Trellix EDR with Forensics: from a full
   export (`policy.export productId=XCLIENT_META`), copies a policy of each
   type (General, Streaming, Detection, Investigation, Remediation - "My
@@ -73,6 +53,28 @@ policy out of a `Policies` collection, or from `Policy.load_from_file`).
   constants at the top of the script, to be replaced with those of your
   environment. Writes one file with the five policies, ready to import.
   Takes the export file, then optionally the policy name and the output file.
+- **`solidcore_application_control.py`** - Solidcore Application Control
+  Rules (Windows): from a full Solidcore export, list the policies, then copy
+  one (keeping its shared Rule Groups) with an updater, a trusted directory
+  and an execution control rule added. Takes two arguments - the export file
+  and the name of the policy to copy.
+- **`solidcore_rule_groups_report.py`** - Markdown document of the Solidcore
+  Rule Groups of a server (a type and platform, or one Rule Group): summary
+  table, then the properties, rules (tables of the policy tabs) and the
+  policies using each Rule Group; the Rule Groups predefined by Trellix are
+  exported by name so they are documented too (`--user-defined` leaves them
+  out).
+- **`solidcore_rule_groups.py`** - Solidcore Rule Groups: create a user
+  defined Application Control Rule Group and make a policy use it; writes
+  `rule_group.xml` (for `scor.rulegroup.import`) and `policy.xml` (for
+  `policy.importPolicy`, after the Rule Group). Takes three arguments - the
+  Solidcore export, the policy name and the new Rule Group name.
+- **`policy_documentation.py`** - Trellix Agent, System Information
+  Reporter, ENS (all policy types), Trellix EDR with Forensics and
+  Solidcore: from a full product export, write one Markdown document per
+  policy (console sections, settings tables, document control section for
+  the review and approval). Takes the export file, then optionally the
+  output folder and the author name.
 
 ### Working directly against ePO (Solidcore, tags, client tasks)
 
