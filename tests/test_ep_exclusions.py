@@ -87,6 +87,43 @@ def test_down_level_sections(policy):
     assert sections['bopExclusions10713']['ExclusionCount'] == '8'
 
 
+def test_down_level_lines_of_several_processes(policy):
+    # As ENS Threat Prevention 26.8 writes them: every process path followed
+    # by '|', then '|module|api' (left out when both are empty). The other
+    # exclusion types are not in this section.
+    policy.set_exclusions([
+        EPExclusion.illegal_api('Two', [EPExecutable(r'**\a.exe'), EPExecutable(r'**\b.exe')],
+                                EPExecutable(r'**\m.dll', name='Module'), 'VirtualAlloc'),
+        EPExclusion.illegal_api('No module', [EPExecutable(r'**\c.exe')]),
+        EPExclusion.illegal_api('By MD5', [EPExecutable(r'**\d.exe'),
+                                           EPExecutable(md5='0' * 32)],
+                                api_name='VirtualProtect')])
+    assert snapshot(policy)['bopExclItems'] == {
+        'bopExclusionProcess_1': r'**\a.exe|**\b.exe||**\m.dll|VirtualAlloc',
+        'bopExclusionProcess_2': '**\\c.exe|',
+        'bopExclusionProcess_3': r'**\d.exe||||VirtualProtect',
+        'bopProcessExclCount': '3'}
+
+
+def test_down_level_line_as_saved_by_the_console(policy):
+    # Saved in the ePO 5.10 console (ENS Threat Prevention 26.8, 2026-10-24):
+    # an Illegal API Use exclusion with two processes by path, a third one by
+    # its MD5 only, a caller module and an API name. Only "bopExclItems",
+    # "bopExclusions" and "bopExclusions10713" are written: the console
+    # removes a "bopExclusions*" section without exclusions.
+    policy.set_exclusions([EPExclusion.illegal_api(
+        'Claude Multi Process',
+        [EPExecutable(r'**\claudeproc1.exe'), EPExecutable(r'**\claudeproc2.exe'),
+         EPExecutable(md5='0123456789abcdef0123456789abcdef')],
+        EPExecutable(r'**\claudemodule.dll', name='Claude Module'), 'ClaudeTestApi')])
+    sections = snapshot(policy)
+    assert sections['bopExclItems'] == {
+        'bopExclusionProcess_1':
+            r'**\claudeproc1.exe|**\claudeproc2.exe|||**\claudemodule.dll|ClaudeTestApi',
+        'bopProcessExclCount': '1'}
+    assert sorted(sections) == ['bopExclItems', 'bopExclusions', 'bopExclusions10713']
+
+
 def test_console_checks():
     with pytest.raises(ValueError):
         EPExclusion.file_process_registry('x')
