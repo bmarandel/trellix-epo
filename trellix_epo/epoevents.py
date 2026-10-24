@@ -101,9 +101,10 @@ class EPOEvents():
     # ------------------------------ Reading ------------------------------
     def read(self, query, database=None):
         """
-        Runs a query on the Audit Log, threat events, client events or
-        Compliance History and returns its rows as objects (AuditEntry,
-        ThreatEvent, ClientEvent, ComplianceRecord); for a query without the
+        Runs a query on the Audit Log, threat events (with their ENS or ATP
+        details), client events, Solidcore events or Compliance History and
+        returns its rows as objects (AuditEntry, ThreatEvent, ClientEvent,
+        SolidcoreEvent, ComplianceRecord); for a query without the
         event description column, the descriptions are added from
         descriptions().
 

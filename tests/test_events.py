@@ -200,3 +200,79 @@ def test_purge_by_query():
         epo.events.purge_client_events()
     with pytest.raises(ValueError, match='Give an age'):
         epo.events.purge_client_events(1, 'days', query='Old detections')
+
+
+# ------------------------------ Product details (2026-10-24) ------------------------------
+def test_client_event_error_labels():
+    # The Error Code labels of the Query Builder (agent, ENS, licenses).
+    from trellix_epo.events import CLIENT_ERRORS
+    assert len(CLIENT_ERRORS) == 101 and CLIENT_ERRORS[0] == 'Deployment/Update Successful'
+    event = ClientEvent.from_row({'EPOProductEvents.Error': 59, 'EPOProductEvents.HostName': 'SRV01'})
+    assert event.error_label == 'Product may not be functioning as expected'
+    assert event.value('error') == 'Product may not be functioning as expected'
+    assert ClientEvent(error=-1).error_label.startswith('Deployment/Update process encountered')
+    assert ClientEvent().error_label is None
+
+
+def test_threat_event_details():
+    # ENS details on a query of EPOEvents, ATP details on a query of
+    # JTIClientEventInfoView with EPOEvents columns (rows of the lab).
+    from trellix_epo.events import ENSEventDetails, ATPEventDetails
+    ens_rows = [{'EPOEvents.ThreatEventID': 1095, 'EPOEvents.TargetHostName': 'PC01',
+                 'EPExtendedEvent.BladeName': 'IDS_BLADE_NAME_SPB',
+                 'EPExtendedEvent.AttackVectorType': 4,
+                 'EPExtendedEvent.AnalyzerRuleName': 'IDS_AP_RULE_PREVENT_LAUNCHING_PROGRAMFILES',
+                 'EPExtendedEvent.SourceProcessSigned': True,
+                 'EPExtendedEvent.TargetModifyTime': '2025-02-16T16:34:53+01:00'}]
+    event = events_from_rows(ens_rows)[0]
+    assert isinstance(event, ThreatEvent) and event.atp is None
+    assert isinstance(event.ens, ENSEventDetails) and event.ens.module_label == 'Threat Prevention'
+    assert event.ens.attack_vector_type_label == 'Local System'
+    assert event.ens.target_modify_time.year == 2025 and event.ens.source_process_signed is True
+    assert repr(event.ens) == \
+        '<ENSEventDetails Threat Prevention: IDS_AP_RULE_PREVENT_LAUNCHING_PROGRAMFILES>'
+    atp_rows = [{'JTIClientEventInfoView.Reputation': '15', 'JTIClientEventInfoView.RuleID': 154,
+                 'JTIClientEventInfoView.SecurityPosture': 'High',
+                 'JTIClientEventInfoView.RPSensitivityLevel': '1',
+                 'JTIClientEventInfoView.ObjectType': 'Executable',
+                 'EPOEvents.ThreatEventID': 35102, 'EPOEvents.TargetHostName': 'PC02',
+                 'EPOEvents.ThreatActionTaken': 'jticlient.would.blocked'}]
+    event = events_from_rows(atp_rows)[0]
+    assert event.ens is None and isinstance(event.atp, ATPEventDetails)
+    atp = event.atp
+    assert (atp.reputation_label, atp.security_posture_label, atp.sensitivity_level_label) == \
+        ('Most Likely Malicious', 'Security', 'Medium')
+    assert atp.rule_label == 'Identify files that DAAS reports as suspicious'
+    assert event.action_label == 'Adaptive Threat Protection Would Block'
+    assert ATPEventDetails(reputation='100').reputation_label == 'Known Trusted Installer'
+    assert ATPEventDetails().reputation_label is None
+    assert ENSEventDetails(direction=1).direction_label == 'Outgoing'
+    assert set(ENSEventDetails.LABELS) == set(ENSEventDetails.COLUMNS) and \
+        len(ENSEventDetails.COLUMNS) == 69 and len(ATPEventDetails.COLUMNS) == 15
+
+
+def test_solidcore_events():
+    from trellix_epo.events import SolidcoreEvent, solidcore_events_to_markdown, DENY_REASONS
+    rows = [{'SCOR_EVENTS.DETECTEDUTC': '2026-09-29T15:58:02+02:00', 'SCOR_EVENTS.HOST_NAME': 'SRV01',
+             'SCOR_EVENTS.EVT_DISPLAY_KEY': 'execution_denied', 'SCOR_EVENTS.EVT_OBJECT': '/usr/bin/x',
+             'SCOR_EVENTS.EVT_PROG_NAME': 'bash', 'SCOR_EVENTS.EVT_ORIG_USER_NAME': 'root',
+             'SCOR_EVENTS.EVT_DENY_REASON_ID': '2', 'SCOR_EVENTS.EVT_REPUTATION_SCORE': '0',
+             'SCOR_EVENTS.THREATSEVERITY': 3, 'SCOR_EVENTS.RECON_FLAG': 0,
+             'SCOR_EVENTS.IS_UPDATER': 'N'},
+            {'SCOR_EVENTS.HOST_NAME': 'SRV01', 'SCOR_EVENTS.EVT_DISPLAY_KEY': 'file_modified',
+             'SCOR_EVENTS.EVT_DENY_REASON_ID': None, 'SCOR_EVENTS.EVT_REPUTATION_SCORE': None}]
+    events = events_from_rows(rows)
+    assert all(isinstance(event, SolidcoreEvent) for event in events)
+    first, second = events
+    assert (first.event_label, first.severity_label, first.reconciliation_label,
+            first.updater_label, first.reputation_label) == \
+        ('Execution Denied', 'Error', 'Not yet Reconciled', 'No', 'Not Set')
+    assert first.deny_reason_label == 'Local allow list: File not present in allow list'
+    assert first.generated.hour == 15
+    assert second.deny_reason_label is None and second.reputation_label == 'Not Available'
+    assert DENY_REASONS[32] == 'Application Control Policy - File banned by name'
+    assert DENY_REASONS[786432] == DENY_REASONS[131072]
+    assert SolidcoreEvent(deny_reason='12345').deny_reason_label == '12345'
+    text = solidcore_events_to_markdown(events)
+    assert '| System Name | Event Display Name | Event File Name | Process Name | User Name |' in text
+    assert '| Execution Denied | /usr/bin/x | bash | root | Local allow list' in text

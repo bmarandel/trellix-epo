@@ -391,6 +391,36 @@ epo.events.purge_threat_events(query='My old detections')  # a saved table query
 - `examples/purge_logs.py` applies the retention of the Trellix best
   practices (dry run unless `--apply`).
 
+Product details and Solidcore events:
+
+```python
+from trellix_epo import Query, solidcore_events_to_markdown
+from trellix_epo.squid import ne
+
+# ENS details: EPExtendedEvent columns in a query on EPOEvents
+ens = epo.events.read(Query('EPOEvents').select(
+    'ThreatEventID', 'TargetHostName', 'EPExtendedEvent.BladeName',
+    'EPExtendedEvent.AttackVectorType', 'EPExtendedEvent.AnalyzerRuleName').top(50))
+ens[0].ens.module_label, ens[0].ens.attack_vector_type_label   # ('Threat Prevention', 'Local System')
+
+# ATP details: a query on JTIClientEventInfoView with EPOEvents columns
+# (the join has no inverse: from EPOEvents the ATP columns come back empty)
+atp = epo.events.read(Query('JTIClientEventInfoView').select(
+    'Reputation', 'RuleID', 'SecurityPosture', 'EPOEvents.ThreatEventID',
+    'EPOEvents.TargetHostName').where(ne('JTIClientEventInfoView.RuleID', 0)))
+atp[0].atp.reputation_label, atp[0].atp.rule_label   # ('Known Malicious', 'Use GTI URL ...')
+
+# Solidcore events (SCOR_EVENTS): event name, deny reason, reputation
+sc = epo.events.read(Query('SCOR_EVENTS').select(
+    'DETECTEDUTC', 'HOST_NAME', 'EVT_DISPLAY_KEY', 'EVT_OBJECT', 'EVT_DENY_REASON_ID').top(100))
+print(solidcore_events_to_markdown(sc))
+```
+
+- A client event gives its Error Code label (`event.error_label`, the 101
+  codes of the agent, ENS and the license extensions).
+- The ENS analyzer rule name and description are resource keys of the ENS
+  extension, given as the server stores them.
+
 ## Queries
 
 `squid.Query` builds the SQUID queries of `core.executeQuery` step by step

@@ -80,7 +80,9 @@ from .reportdefinitions import (ReportDefinition, ReportDefinitionList, ReportEl
                                 ReportDatabase)
 from .users import User, Role, PermissionSet, PermissionSetList, users_to_markdown
 from .events import (AuditEntry, ThreatEvent, ClientEvent, ComplianceRecord, events_from_rows,
-                     audit_to_markdown, threat_events_to_markdown, client_events_to_markdown)
+                     audit_to_markdown, threat_events_to_markdown, client_events_to_markdown,
+                     ENSEventDetails, ATPEventDetails, SolidcoreEvent,
+                     solidcore_events_to_markdown)
 from .server import (AgentHandler, MacVendor, agent_handlers_to_markdown,
                      mac_vendors_to_markdown)
 from .deployments import (ProductDeployment, DeploymentPackage, NewDeployment,
