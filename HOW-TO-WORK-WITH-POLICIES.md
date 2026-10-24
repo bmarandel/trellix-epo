@@ -297,9 +297,12 @@ policy.remove_rule('Allow all outbound traffic on high UDP ports')
 ```
 
 Addresses are written as in the console (single IP, subnet, range, FQDN, IPv6,
-or `FWAddress.LOCAL_SUBNET`, `TRUSTED`, `ANY_IPV4`, `ANY_IPV6`). Rules and groups
-locked by the catalog (shown with a "View" link in the console, e.g. "Trellix
-core networking") can't be changed. See `examples/firewall_rule_editing.py`.
+or `FWAddress.LOCAL_SUBNET`, `TRUSTED`, `ANY_IPV4`, `ANY_IPV6`, `ANY_LOCAL_IP`). View
+only rules and groups (shown with a "View" link only in the console, e.g.
+"Trellix core networking") can't be changed, moved or removed, and nothing can be placed
+above them, as in the console. An ICMP or ICMPv6 rule takes one message type of
+the console list (`FWRule.ICMP_MESSAGE_TYPES`, `ICMPV6_MESSAGE_TYPES`; `None` for
+all). See `examples/firewall_rule_editing.py`.
 
 ## ENS Web Control
 

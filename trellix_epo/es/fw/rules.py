@@ -544,7 +544,9 @@ class FWRule():
     - connection_types: [] (all) or FWRule.WIRED/WIRELESS/VIRTUAL;
     - transport_protocol: None (All Protocols) or an IP protocol number
       (FWRule.TCP, UDP, ICMP, ICMPV6...), local_ports/remote_ports for
-      TCP/UDP (e.g. ['80', '1000-2000']), message_type for ICMP;
+      TCP/UDP (e.g. ['80', '1000-2000']), message_type for ICMP and ICMPv6
+      (one code of the console list, FWRule.ICMP_MESSAGE_TYPES /
+      ICMPV6_MESSAGE_TYPES; None or FWRule.ALL_MESSAGE_TYPES for all);
     - local_networks/remote_networks: lists of FWNetwork;
     - applications: list of FWApplication;
     - schedule: set_schedule(days, start, end) or schedule_enabled = False.
@@ -554,6 +556,14 @@ class FWRule():
     IPV4, IPV6 = '2048', '34525'
     WIRED, WIRELESS, VIRTUAL = 'WIRED', 'WIRELESS', 'VPN'
     ICMP, TCP, UDP, ICMPV6 = '1', '6', '17', '58'
+    # Message types of the console rule editor (Firewall 26.8, enums ICMPv4
+    # and ICMPv6, the supported ones): one choice, '255' for all of them.
+    ALL_MESSAGE_TYPES = '255'
+    ICMP_MESSAGE_TYPES = ['0', '3', '4', '5', '6', '8', '9', '10', '11', '12', '13', '14',
+                          '15', '16', '17', '18', '30', '31', '32', '33', '34', '35', '36',
+                          '37', '38', '39', '40']
+    ICMPV6_MESSAGE_TYPES = ['1', '2', '3', '4'] + [str(code) for code in range(128, 150)] + \
+        ['151', '152', '153']
     # WeekMask bits (checked in the console: Sunday is 1).
     DAYS = [(1, 'Sunday'), (2, 'Monday'), (4, 'Tuesday'), (8, 'Wednesday'),
             (16, 'Thursday'), (32, 'Friday'), (64, 'Saturday')]
@@ -666,6 +676,7 @@ class FWRule():
         for ports in [self.local_ports, self.remote_ports]:
             check_setting_length('Ports', ', '.join(ports))
         self.__check_protocols()
+        self.__check_message_type()
         start, end = [self.__split_time(time) for time in [self.schedule_start,
                                                             self.schedule_end]]
         if self.schedule_enabled and end <= start:
@@ -690,6 +701,24 @@ class FWRule():
                 int(protocols[0]) > 0xFFFF:
             raise ValueError('Rule "{}": network protocols are [] (any), IPv4 and/or IPv6, or one '
                              'Non-IP EtherType (0-65535): {}'.format(self.name, protocols))
+
+    def __check_message_type(self):
+        """
+        Message type of the console rule editor (Firewall 26.8): shown for
+        ICMP and ICMPv6 only, one code of its list or all ('255', also
+        stored empty by Trellix-defined rules). The console stores it as a
+        list of codes and ranges (IntegerRangeSet) but offers one choice.
+        """
+        if self.message_type in [None, '', self.ALL_MESSAGE_TYPES]:
+            return
+        codes = {self.ICMP: self.ICMP_MESSAGE_TYPES,
+                 self.ICMPV6: self.ICMPV6_MESSAGE_TYPES}.get(self.transport_protocol)
+        if codes is None:
+            raise ValueError('Rule "{}": a message type needs the ICMP or ICMPv6 transport '
+                             'protocol.'.format(self.name))
+        if str(self.message_type) not in codes:
+            raise ValueError('Rule "{}": message type {!r} is not in the console list: {}'.format(
+                self.name, self.message_type, ', '.join(codes)))
 
     @staticmethod
     def __split_time(time):
@@ -1036,7 +1065,12 @@ class ESFWPolicyRules(Policy):
     # and FWGroup objects), add/update/remove/move_rule() change it. Rules
     # and groups whose ViewOnly setting is set (e.g. "Trellix core
     # networking", shown with a "View" link only in the console) can't be
-    # changed, nor the content of such groups.
+    # changed, moved or removed, nor the content of such groups, and nothing
+    # can be placed above a view only item at the top of the policy (the
+    # console rule editor, Firewall 26.8: EditFWRules.jsp and TreeTable.js
+    # disable Edit, Up, Down, Delete and drag and drop for them and Up for
+    # the item below the "Factory Default Rule Group"; Duplicate makes an
+    # editable copy).
 
     @staticmethod
     def __values(settings_obj):
@@ -1118,6 +1152,19 @@ class ESFWPolicyRules(Policy):
     def __view_only(self, rules, key):
         return key != 'root' and key in rules and \
             self.__values(rules[key]).get('ViewOnly') == '1'
+
+    def __check_position(self, rules, key, guids, position):
+        """
+        Raise ValueError when position (index in guids, the sequence of the
+        group key) is above a view only item at the top of the policy.
+        """
+        top = 0
+        if key == 'root':
+            while top < len(guids) and self.__view_only(rules, guids[top]):
+                top += 1
+        if position is not None and position < top:
+            raise ValueError('Nothing can be placed above the view only items at the top of '
+                             'the policy (position {} at least).'.format(top))
 
     def __group_key(self, rules, group):
         """
@@ -1235,6 +1282,7 @@ class ESFWPolicyRules(Policy):
         key = self.__group_key(rules, group)
         if self.__view_only(rules, key):
             raise ValueError('The rules of a view only group cannot be changed.')
+        self.__check_position(rules, key, self.__sequence(sequences, key), position)
         items = [rule] + (list(rule.walk()) if rule.is_group else [])
         known = set(rules)
         for item in items:
@@ -1251,6 +1299,7 @@ class ESFWPolicyRules(Policy):
             if item.is_group:
                 self.__write_sequence(sequences, item.id, [child.id for child in item.rules])
         guids = self.__sequence(sequences, key)
+        self.__check_position(rules, key, guids, position)
         guids.insert(len(guids) if position is None else position, rule.id)
         self.__write_sequence(sequences, key, guids)
         self.load_policy()
@@ -1304,6 +1353,8 @@ class ESFWPolicyRules(Policy):
         parent = self.__parent(sequences, guid)
         if self.__view_only(rules, parent):
             raise ValueError('The rules of a view only group cannot be changed.')
+        if self.__view_only(rules, guid):
+            raise ValueError('A view only rule or group cannot be removed.')
         if parent is not None:
             self.__write_sequence(sequences, parent, [item for item in
                                                       self.__sequence(sequences, parent)
@@ -1329,12 +1380,16 @@ class ESFWPolicyRules(Policy):
         parent = self.__parent(sequences, guid)
         if self.__view_only(rules, parent) or self.__view_only(rules, key):
             raise ValueError('The rules of a view only group cannot be changed.')
+        if self.__view_only(rules, guid):
+            raise ValueError('A view only rule or group cannot be moved.')
         # A group can't be moved into itself or into one of its groups.
         ancestor = key
         while ancestor not in [None, 'root']:
             if ancestor == guid:
                 raise ValueError('A group cannot be moved into itself.')
             ancestor = self.__parent(sequences, ancestor)
+        self.__check_position(rules, key, [item for item in self.__sequence(sequences, key)
+                                           if item != guid], position)
         self.__write_sequence(sequences, parent, [item for item in
                                                   self.__sequence(sequences, parent)
                                                   if item != guid])
@@ -1372,38 +1427,6 @@ class ESFWPolicyRules(Policy):
         mts = MessageTypes() if transport == 'ICMP' else MessageTypesv6()
         name = mts.get_name(message_type[0])
         return name if name != 'None' else 'Type {}'.format(message_type[0])
-
-    def __get_ipaddress(self, str_ip):
-        txt = str_ip
-        if str_ip.isalnum():
-            # This is a hostname
-            pass
-        elif len(str_ip.split('.')) > 1:
-            # This is a domain
-            pass
-        elif str_ip == '[trusted]':
-            # This is an internal object
-            txt = 'Defined Networks (trusted)'
-        elif len(str_ip.split('/')) > 1:
-            # This is subnet
-            ip1, sub = str_ip.split('/')
-            ip1_addr = ip.ip_address(ip1)
-            if ip1_addr.ipv4_mapped is not None:
-                txt = str(ip1_addr.ipv4_mapped) + '/' + str(int(sub)-96)
-        elif len(str_ip.split('-')) > 1:
-            # This is a subnet range
-            ip1, ip2 = str_ip.split('-')
-            ip1_addr = ip.ip_address(ip1)
-            ip2_addr = ip.ip_address(ip2)
-            if ip1_addr.ipv4_mapped is not None:
-                txt = str(ip1_addr.ipv4_mapped) + '-' + str(ip2_addr.ipv4_mapped)
-        else:
-            # This is a single ip
-            ip_addr = ip.ip_address(str_ip)
-            if ip_addr.ipv4_mapped is not None:
-                txt = str(ip_addr.ipv4_mapped)
-        return txt
-
 
     @staticmethod
     def __schedule_time(rul, which):
@@ -1444,7 +1467,7 @@ class ESFWPolicyRules(Policy):
         """
         Returns the local/remote networks of a rule ('Any' if none).
         """
-        networks = ['{}: {}'.format(agg['Name'], ', '.join(self.__get_ipaddress(addr)
+        networks = ['{}: {}'.format(agg['Name'], ', '.join(FWAddress.from_epo(addr)
                                                            for addr in agg[key]))
                     for agg in self.__md_aggregates(rul, key)]
         return '\n'.join(networks) if networks else 'Any'
@@ -1515,7 +1538,7 @@ class ESFWPolicyRules(Policy):
             if values:
                 if key in ['DefaultGateway', 'DhcpServer', 'DnsServer', 'PrimaryWINS',
                            'SecondaryWINS']:
-                    values = [self.__get_ipaddress(value) for value in values]
+                    values = [FWAddress.from_epo(value) for value in values]
                 rows.append([label, '\n'.join(values)])
         return rows
 

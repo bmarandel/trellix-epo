@@ -293,10 +293,14 @@ def test_move_rule():
     assert policy.move_rule(snmp, group, 0)
     assert sequence(policy, group.id)[0] == snmp.id
     assert snmp.id not in sequence(policy, 'root')
-    assert policy.move_rule('Claude FW Rule Full', position=0)
-    assert sequence(policy, 'root')[0] == group.rules[1].id
-    assert policy.move_rule(group, position=0)
-    assert sequence(policy, 'root')[0] == group.id
+    # The view only "Trellix core networking" group stays at the top: as in
+    # the console (no Up for the item below it, no drop above it).
+    with pytest.raises(ValueError):
+        policy.move_rule('Claude FW Rule Full', position=0)
+    assert policy.move_rule('Claude FW Rule Full', position=1)
+    assert sequence(policy, 'root')[1] == group.rules[1].id
+    assert policy.move_rule(group, position=1)
+    assert sequence(policy, 'root')[1] == group.id
     sub = FWGroup('Sub')
     policy.add_rule(sub, group)
     with pytest.raises(ValueError):
@@ -307,6 +311,39 @@ def test_move_rule():
         policy.move_rule('Allow DNS traffic', group)
     with pytest.raises(ValueError):
         policy.move_rule(snmp, 'Trellix core networking')
+    # A view only item can't be moved or removed (console: View link only,
+    # Up, Down, Delete and drag and drop disabled).
+    with pytest.raises(ValueError):
+        policy.move_rule('Trellix core networking', position=3)
+    with pytest.raises(ValueError):
+        policy.remove_rule('Trellix core networking')
+    with pytest.raises(ValueError):
+        policy.add_rule(FWRule('Claude Top'), position=0)
+    assert policy.add_rule(FWRule('Claude Second'), position=1)
+    assert policy.get_rules()[1].name == 'Claude Second'
+
+
+def test_message_type_as_the_console():
+    # One code of the console list for ICMP / ICMPv6, '255' for all.
+    rule = FWRule('Claude ICMP', transport_protocol=FWRule.ICMP)
+    rule.message_type = '8'
+    rule.check()
+    rule.message_type = FWRule.ALL_MESSAGE_TYPES
+    rule.check()
+    for code in ['1', '41', '8, 0', '0-8']:
+        rule.message_type = code
+        with pytest.raises(ValueError):
+            rule.check()
+    rule = FWRule('Claude ICMPv6', transport_protocol=FWRule.ICMPV6)
+    rule.message_type = '153'
+    rule.check()
+    rule.message_type = '154'               # IANA, not in the console list
+    with pytest.raises(ValueError):
+        rule.check()
+    rule = FWRule('Claude TCP', transport_protocol=FWRule.TCP)
+    rule.message_type = '8'
+    with pytest.raises(ValueError):
+        rule.check()
 
 
 def test_empty_group():
@@ -346,3 +383,29 @@ def test_console_field_lengths():
                  FWGroup('g', location=FWLocation('l', dns_suffixes=['d' * 101]))]:
         with pytest.raises(ValueError):
             policy.add_rule(rule)
+
+
+def test_rule_as_saved_by_the_console():
+    # Saved in the ePO 5.10 console (Firewall 26.8, 2026-10-24): an ICMP rule
+    # with the message type "Echo Request", a remote network "Any local IP
+    # address" and an executable with "Allow any signature" stores
+    # MessageType 8, RemoteAddress [local] and AppSigner *.
+    policy = load('fw_console.xml')
+    rule = FWRule('Claude Rule Points', transport_protocol=FWRule.ICMP,
+                  remote_networks=[FWNetwork('Claude Local IP Net', [FWAddress.ANY_LOCAL_IP])],
+                  applications=[FWApplication('Claude Any Signer App', [
+                      FWExecutable('Claude Any Signer Exe', path=r'**\claudeanysigner.exe',
+                                   signer=FWExecutable.ANY_SIGNATURE)])])
+    rule.message_type = '8'
+    policy.add_rule(rule, position=1)
+    _, values = settings(policy, rule.id)
+    assert values['+MessageType#0'] == '8' and values['+TransportProtocol#0'] == '1'
+    saved = policy.get_rule('Claude Rule Points')
+    network = saved.remote_networks[0]
+    assert network.addresses == [FWAddress.ANY_LOCAL_IP]
+    assert '[local]' in settings(policy, network.id)[1].values()
+    assert saved.applications[0].executables[0].signer == '*'
+    # The Markdown export shows the console labels of the special addresses.
+    text = policy.to_markdown()
+    assert '**Transport protocol:** ICMP (Echo Request)' in text
+    assert '**Remote networks:** Claude Local IP Net: Any local IP address' in text
