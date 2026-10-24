@@ -17,7 +17,7 @@ from a script is in [How to work with ePO](HOW-TO-WORK-WITH-EPO.md); the
 - [System Information Reporter](#system-information-reporter)
 - [ENS Common](#ens-common)
 - [ENS Threat Prevention](#ens-threat-prevention)
-  - [ENS Access Protection rules](#ens-access-protection-rules)
+  - [ENS Access Protection](#ens-access-protection)
   - [ENS Exploit Prevention](#ens-exploit-prevention)
 - [ENS Adaptive Threat Protection](#ens-adaptive-threat-protection)
 - [ENS Firewall rules](#ens-firewall-rules)
@@ -176,7 +176,7 @@ are read and changed through their properties (see Policy objects); the
 Access Protection rules and the Exploit Prevention signatures, exclusions and
 Application Protection Rules have their own classes.
 
-### ENS Access Protection rules
+### ENS Access Protection
 
 ```python
 from trellix_epo import (ESTPPolicyAccessProtection, APRule, APSubRule, APTarget,
@@ -209,7 +209,8 @@ policy.set_signatures_report('3841', State.ENABLED)
 policy.signatures_add('Protect demo file', Severity.MEDIUM, State.DISABLED, State.ENABLED,
                       'Files', expert_rule_text, notes='Demo Expert Rule')
 
-# The signatures of the console filter (Type, Severity, Status, Origin, OS)
+# The signatures of the console filter (Type, Severity, Status, Origin, OS), as text
+# for a terminal: tab-separated columns, header=True for the column names
 print(policy.signatures_list(SearchFilter(['Files'], ['High'], ['Enabled', 'Disabled'],
                                           ['Trellix-defined'], ['Windows'])))
 
