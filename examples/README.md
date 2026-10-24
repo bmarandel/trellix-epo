@@ -143,6 +143,11 @@ update what the previous run created.
   assignments (groups and systems that don't inherit a category) and of the
   policies applied to the systems, with the systems not up to date first
   (read only).
+- **`query_export.py`** - exports a saved query, or columns of a table read
+  page by page (big tables such as `EPOEvents`), to CSV or Markdown with
+  the console labels of the columns and of the codes, dates and IPv4
+  addresses as the console shows them (read only; `--raw` for the values
+  of the Web API).
 - **`purge_logs.py`** - purges the Audit Log, Server Task Log, threat and
   client events and Compliance History older than a retention period
   (defaults from the Trellix best practices); dry run unless `--apply`.

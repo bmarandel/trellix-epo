@@ -356,3 +356,79 @@ def test_system_ids_of_a_query():
                    ).queries.system_ids('Inactive Agents')
     with pytest.raises(ValueError, match='not on the systems'):
         FakeServer(ok(SAVED)).queries.system_ids('TIE Used Malicious Files')
+
+
+# ------------------------------ Typed rows, pages (2026-10-24) ------------------------------
+def test_typed_values():
+    from trellix_epo.squid import typed_rows, typed_value, value_label
+    from trellix_epo.squidenums import ENUMS
+    assert len(ENUMS) == 80 and sum(len(columns) for columns in ENUMS.values()) == 322
+    date = typed_value('EPOLeafNode.LastUpdate', '2025-12-19T00:34:39+01:00', 'timestamp')
+    assert date.year == 2025 and date.utcoffset().total_seconds() == 3600
+    assert typed_value('A.B', 'not a date', 'timestamp') == 'not a date'
+    assert typed_value('EPOComputerProperties.IPV6', '0:0:0:0:0:FFFF:C0A8:64F5', 'ipv6') == \
+        '192.168.100.245'
+    assert typed_value('A.IP', 'FD00:0:0:0:0:0:0:5', 'ipv6') == 'FD00:0:0:0:0:0:0:5'
+    assert typed_value('EPOEvents.ThreatHandled', 1, 'boolean') is True
+    assert typed_value('EPOComputerProperties.IsPortable', 0, 'enum') == 'No'
+    assert typed_value('EPOComputerProperties.IsPortable', 0, 'enum', labels=False) == 0
+    assert typed_value('EPOComputerProperties.DefaultLangID', '0409', 'string_enum') == \
+        'English (United States)'
+    assert typed_value('SCOR_EVENTS.EVT_REPUTATION_SCORE', '0', 'scor_trust_level_enum') == \
+        'Not Set'
+    assert typed_value('SCOR_EVENTS.EVT_DENY_REASON_ID', '32', 'deny_reason_enum') == \
+        'Application Control Policy - File banned by name'
+    assert typed_value('EPOEvents.ThreatCategory', 'hip.file', 'threatcategory') == \
+        'Access Protection'
+    assert typed_value('A.V', '10007000020014066', 'productVersion2') == '10.7.20.14066'
+    assert value_label('EPOProductEvents.Error', 999999) == 999999
+    rows = typed_rows([{'EPOLeafNode.ManagedState': 1, 'count': 4, 'X.Unknown': 1}],
+                      {'EPOLeafNode.ManagedState': 'enum'})
+    assert rows == [{'EPOLeafNode.ManagedState': 'Managed', 'count': 4, 'X.Unknown': 1}]
+
+
+def test_run_typed():
+    tables = (FIXTURES / 'query_tables.json').read_text(encoding='utf-8')
+    epo = FakeServer(ok(INACTIVE), ok(INACTIVE), ok(tables))
+    query = Query('EPOLeafNode').select('NodeName', 'EPOComputerProperties.IPV6', 'LastUpdate')
+    raw = epo.queries.run(query)
+    typed = epo.queries.run(query, typed=True)
+    assert [command for command, _ in epo.requests] == [
+        'core.executeQuery', 'core.executeQuery', 'core.listTables']
+    assert raw[0]['EPOLeafNode.LastUpdate'] != typed[0]['EPOLeafNode.LastUpdate']
+    assert isinstance(typed[0]['EPOLeafNode.LastUpdate'], datetime.datetime)
+    # The tables are read once.
+    assert epo.queries.column_types()['EPOLeafNode.LastUpdate'] == 'timestamp'
+    assert len(epo.requests) == 3
+    assert 'EPOComputerProperties' in epo.queries.tables()['EPOLeafNode']['related']
+
+
+def test_iter_rows():
+    tables = (FIXTURES / 'query_tables.json').read_text(encoding='utf-8')
+    page1 = json.dumps([{'EPOLeafNode.NodeName': 'PC0{}'.format(i), 'EPOLeafNode.AutoID': i}
+                        for i in (1, 2)])
+    page2 = json.dumps([{'EPOLeafNode.NodeName': 'PC03', 'EPOLeafNode.AutoID': 7}])
+    epo = FakeServer(ok(tables), ok(page1), ok(page2))
+    rows = list(epo.queries.iter_rows(Query('EPOLeafNode').select('NodeName')
+                                      .where(eq('ManagedState', 1)), page_size=2))
+    assert [row['EPOLeafNode.NodeName'] for row in rows] == ['PC01', 'PC02', 'PC03']
+    assert all(list(row) == ['EPOLeafNode.NodeName'] for row in rows)   # the key removed
+    first, second = epo.requests[1][1], epo.requests[2][1]
+    assert first['select'] == '(select (top 2) EPOLeafNode.NodeName EPOLeafNode.AutoID)'
+    assert first['order'] == '(order (asc EPOLeafNode.AutoID))'
+    assert first['where'] == '(eq EPOLeafNode.ManagedState 1)'
+    assert second['where'] == '(and (eq EPOLeafNode.ManagedState 1) (gt EPOLeafNode.AutoID 2))'
+    # A full last page: one more call, empty.
+    epo = FakeServer(ok(tables), ok(page1), ok('[]'))
+    assert len(list(epo.queries.iter_rows(Query('EPOLeafNode').select('NodeName'),
+                                          page_size=2))) == 2
+    for query in (Query('EPOLeafNode').order('NodeName'), Query('EPOLeafNode').top(5),
+                  Query('EPOLeafNode').select('OS').group('OS').count()):
+        with pytest.raises(ValueError, match='no order, group, count, top or distinct'):
+            next(FakeServer().queries.iter_rows(query))
+    with pytest.raises(ValueError, match='Unknown key column EPOComputerProperties.AutoID'):
+        next(FakeServer(ok(tables)).queries.iter_rows(Query('EPOComputerProperties')))
+    epo = FakeServer(ok(tables), ok('[]'))
+    assert list(epo.queries.iter_rows(Query('EPOComputerProperties').select('OSType'),
+                                      key='ParentID')) == []
+    assert epo.requests[1][1]['order'] == '(order (asc EPOComputerProperties.ParentID))'

@@ -26,9 +26,11 @@ reference of the SQUID text: tags imports it.
 """
 
 import datetime
+import ipaddress
 import re
 
 from .policies import Policy
+from .squidenums import ENUMS
 
 # Milliseconds in a day (newerThan / olderThan take milliseconds).
 DAY = 86400000
@@ -508,6 +510,129 @@ class Query():
         return params
 
 
+# ------------------------------ Typed values ------------------------------
+# SQUID column types read as a date, a boolean, an address, a version.
+DATE_TYPES = ('timestamp',)
+BOOLEAN_TYPES = ('boolean', 'boolean_success', 'isNotNull')
+ADDRESS_TYPES = ('ipv4', 'ipv6')
+
+
+def _fixed_labels(table, column, column_type):
+    """
+    Returns the labels of an enumerated column that the console builds in
+    code (not in squidenums.ENUMS): languages, management types, the TIE
+    reputation levels, the Solidcore deny reasons, the event categories,
+    actions and threat types of the events module, or None.
+
+    >>> _fixed_labels('SCOR_EVENTS', 'EVT_DENY_REASON_ID', 'deny_reason_enum')[2][:16]
+    'Local allow list'
+    """
+    if column_type == 'deny_reason_enum':
+        from .events import DENY_REASONS
+        return DENY_REASONS
+    if column_type == 'threatcategory':
+        from .events import EVENT_CATEGORIES
+        return EVENT_CATEGORIES
+    if table in ('EPOEvents', 'EPORollup_Events') and column in ('ThreatActionTaken',
+                                                                 'ThreatType'):
+        from .events import ACTIONS, THREAT_TYPES
+        return ACTIONS if column == 'ThreatActionTaken' else THREAT_TYPES
+    if column_type == 'scor_trust_level_enum' or (table, column) == \
+            ('JTIClientEventInfoView', 'Reputation'):
+        from .tie import TRUST_LEVELS
+        return TRUST_LEVELS
+    if column_type == 'string_enum' and column == 'ManagementType':
+        from .systemtree import MANAGEMENT_TYPES
+        return MANAGEMENT_TYPES
+    if column_type == 'string_enum' and column.lower() in ('language', 'defaultlangid'):
+        from .systemtree import LANGUAGES
+        return LANGUAGES
+    return None
+
+
+def value_label(column, value, column_type=''):
+    """
+    Returns the console label of the value of an enumerated column
+    ("Table.Column"), or the value when the column or the code has no label
+    (squidenums.ENUMS, then the labels the console builds in code).
+
+    >>> value_label('EPOProductEvents.Error', 83)
+    'Unknown failure occurred on property collection'
+    >>> value_label('EPOLeafNode.NodeName', 'PC01')
+    'PC01'
+    """
+    if value is None or '.' not in column:
+        return value
+    table, name = column.split('.', 1)
+    labels = ENUMS.get(table, {}).get(name)
+    if labels is not None and str(value) in labels:
+        return labels[str(value)]
+    fixed = _fixed_labels(table, name, column_type)
+    if fixed:
+        for key in (value, str(value)) + ((int(value),) if str(value).lstrip('-').isdigit()
+                                          else ()):
+            if key in fixed:
+                return fixed[key]
+    return value
+
+
+def typed_value(column, value, column_type, labels=True):
+    """
+    Returns a value of a query row as Python and the console show it, from
+    the SQUID type of its column (core.listTables): a date as a datetime
+    (with the offset of the server), a boolean as True / False, an IPv4
+    address stored as IPv6 (0:0:0:0:0:FFFF:C0A8:641E) as 192.168.100.30, a
+    "Product Version (Fast)" number as a version, and with labels the code
+    of an enumerated column as its console label; the other values
+    unchanged.
+
+    >>> typed_value('EPOLeafNode.LastUpdate', '2026-10-12T23:16:09+02:00', 'timestamp').hour
+    23
+    >>> typed_value('EPOComputerProperties.IPV6', '0:0:0:0:0:FFFF:C0A8:641E', 'ipv6')
+    '192.168.100.30'
+    >>> typed_value('EPOLeafNode.ManagedState', 1, 'enum'), typed_value('T.B', 1, 'boolean')
+    ('Managed', True)
+    """
+    if value is None:
+        return None
+    if column_type in DATE_TYPES and isinstance(value, str):
+        try:
+            return datetime.datetime.fromisoformat(value)
+        except ValueError:
+            return value
+    if column_type in BOOLEAN_TYPES and isinstance(value, (int, bool)):
+        return bool(value)
+    if column_type in ADDRESS_TYPES and isinstance(value, str):
+        try:
+            address = ipaddress.ip_address(value)
+        except ValueError:
+            return value
+        mapped = getattr(address, 'ipv4_mapped', None)
+        return str(mapped) if mapped else value
+    if column_type == 'productVersion2' and str(value).isdigit() and len(str(value)) > 12:
+        from .criteria import version2_text
+        return version2_text(value)
+    return value_label(column, value, column_type) if labels else value
+
+
+def typed_rows(rows, column_types, labels=True):
+    """
+    Returns the rows of a query with typed values (typed_value()): new
+    dicts, the columns without a type (e.g. "count", a grouped date) as the
+    server gave them.
+
+    :param: column_types: {"Table.Column": SQUID column type}, see
+                          epo.queries.column_types().
+
+    >>> typed_rows([{'EPOLeafNode.ManagedState': 0, 'count': 3}],
+    ...            {'EPOLeafNode.ManagedState': 'enum'})
+    [{'EPOLeafNode.ManagedState': 'Unmanaged', 'count': 3}]
+    """
+    return [{column: typed_value(column, value, column_types.get(column), labels)
+             if column in column_types else value for column, value in row.items()}
+            for row in rows]
+
+
 # ------------------------------ Saved queries ------------------------------
 def _date(text):
     """
@@ -626,6 +751,21 @@ def rows_to_markdown(rows, labels=None, title='Query results'):
     return '# ' + Policy.md_heading(title) + '\n\n' + rows_to_md_table(rows, labels)
 
 
+def _cell(value):
+    """
+    Returns a value as table text: '' for None, a date (typed rows) as
+    "YYYY-MM-DD hh:mm:ss" in the time of the server.
+
+    >>> _cell(None), _cell(datetime.datetime(2026, 10, 24, 9, 5, 1)), _cell(3)
+    ('', '2026-10-24 09:05:01', '3')
+    """
+    if value is None:
+        return ''
+    if isinstance(value, datetime.datetime):
+        return value.strftime('%Y-%m-%d %H:%M:%S')
+    return str(value)
+
+
 def rows_to_md_table(rows, labels=None):
     """
     Returns the rows of a query as a Markdown table without title (see
@@ -642,7 +782,6 @@ def rows_to_md_table(rows, labels=None):
                                for column in columns) + ' |',
              '|' + '---|' * max(len(columns), 1)]
     for row in rows:
-        lines.append('| ' + ' | '.join(Policy.md_escape('' if row.get(column) is None
-                                                        else str(row.get(column)))
+        lines.append('| ' + ' | '.join(Policy.md_escape(_cell(row.get(column)))
                                        for column in columns) + ' |')
     return '\n'.join(lines)

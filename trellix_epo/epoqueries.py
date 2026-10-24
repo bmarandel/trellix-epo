@@ -46,7 +46,7 @@ from .criteria import Criteria, display_type
 from .epo import EPOError
 from .querydefinitions import table_columns, where_squid
 from .reportdefinitions import QUERY_CHART, QUERY_TABLE, ReportResult
-from .squid import Expression, Query, SavedQuery, squid_format
+from .squid import Condition, Expression, Query, SavedQuery, squid_format, typed_rows
 
 # The column of the system id in a query on EPOLeafNode (returned by
 # core.executeQuery although core.listTables doesn't mark it selectable).
@@ -67,12 +67,42 @@ class EPOQueries():
         :param: epo: The EPOClient.
         """
         self.epo = epo
+        self._tables = None
 
     def __repr__(self):
         """
         Shows the server.
         """
         return '<EPOQueries of {!r}>'.format(self.epo)
+
+    def tables(self, refresh=False):
+        """
+        Returns the tables of the server (core.listTables, read once):
+        {target: {'columns': {column: SQUID column type}, 'related':
+        [targets]}}.
+
+        :param: refresh: Read them again (after an extension install).
+        """
+        if self._tables is None or refresh:
+            self._tables = {
+                item['target']: {'columns': table_column_types(item.get('columns') or ''),
+                                 'related': sorted(table_columns(item.get('relatedTables') or
+                                                                 ''))}
+                for item in self.epo.call('core.listTables')}
+        return self._tables
+
+    def column_types(self):
+        """
+        Returns the SQUID type of every column of the server: {"Table.Column":
+        type} (int, string, timestamp, enum, ipv6...), for typed rows
+        (squid.typed_rows()).
+
+        Example: epo.queries.column_types()['EPOLeafNode.LastUpdate'] gives
+        'timestamp'.
+        """
+        return {'{}.{}'.format(target, column): column_type
+                for target, table in self.tables().items()
+                for column, column_type in table['columns'].items()}
 
     def list(self, search_text='', group=None):
         """
@@ -123,24 +153,87 @@ class EPOQueries():
                 query, ' in the group {}'.format(group) if group else ''))
         return found
 
-    def run(self, query, database=None, group=None):
+    def run(self, query, database=None, group=None, typed=False):
         """
         Runs a query and returns its rows ({"Table.Column": value}, plus
         "count" for a grouped query: a saved chart or summary table gives
-        its grouped rows).
+        its grouped rows). The server sends all the rows at once, without
+        a limit (26280 rows of EPOEvents in one answer on the lab): for a
+        big table use top() or iter_rows().
 
         Example: epo.queries.run(Query('EPOLeafNode').select('NodeName')),
-        epo.queries.run('Inactive Agents').
+        epo.queries.run('Inactive Agents', typed=True).
 
         :param: query: A Query, or a saved query (name, id or SavedQuery).
         :param: database: The registered database of a saved query of
                           another database type (core.listDatabases).
         :param: group: The group of a saved query, see get().
+        :param: typed: The values as Python and the console show them
+                       (squid.typed_rows(): dates as datetimes, booleans,
+                       IPv4 addresses, the labels of the codes), with the
+                       column types of core.listTables (read once).
         """
         if isinstance(query, Query):
-            return self.epo.call('core.executeQuery', **query.params())
-        saved = self.require(query, group)
-        return self.epo.call('core.executeQuery', queryId=saved.id, database=database)
+            rows = self.epo.call('core.executeQuery', **query.params())
+        else:
+            saved = self.require(query, group)
+            rows = self.epo.call('core.executeQuery', queryId=saved.id, database=database)
+        return typed_rows(rows, self.column_types()) if typed else rows
+
+    def iter_rows(self, query, page_size=5000, key=None, typed=False):
+        """
+        Runs a query on a big table page by page and yields its rows: each
+        page is the next page_size rows by the key column ("top" and "gt"
+        on the key, sorted by it), so that the server and the client never
+        hold the whole table (EPOEvents: 26280 rows in 6 pages of 5000 on
+        the lab, faster than one answer).
+
+        Example: for row in epo.queries.iter_rows(Query('EPOEvents').select(
+        'DetectedUTC', 'ThreatName')): ...
+
+        :param: query: A Query without order, group, count, top or distinct
+                       (the pages are sorted by the key); the key column is
+                       added to its columns when missing (and removed from
+                       the rows yielded).
+        :param: page_size: The rows per page.
+        :param: key: The key column of the target ("Table.Column" or a
+                     column of the target), unique and increasing; default:
+                     the AutoID of the target.
+        :param: typed: Typed values, see run().
+        :raise: ValueError: A query with an order, a group, a count, a top or
+                            distinct, a target without a key column.
+        """
+        if query.orders or query.groups or query.counted or query.limit is not None or \
+                query.unique:
+            raise ValueError('iter_rows() sorts the pages by the key: the query must have no '
+                             'order, group, count, top or distinct.')
+        key = key or '{}.AutoID'.format(query.target)
+        key = key if '.' in key else '{}.{}'.format(query.target, key)
+        if key not in self.column_types():
+            raise ValueError('Unknown key column {}: give the key (a unique, increasing column).'
+                             .format(key))
+        added = bool(query.columns) and key not in [
+            column if '.' in column else '{}.{}'.format(query.target, column)
+            for column in query.columns]
+        last = None
+        while True:
+            page = copy.copy(query)
+            page.columns = list(query.columns) + ([key] if added else [])
+            page.conditions = list(query.conditions)
+            page.orders, page.limit = [(key, False)], page_size
+            if last is not None:
+                page.conditions.append(Condition('gt', key, last))
+            rows = self.epo.call('core.executeQuery', **page.params())
+            if rows:
+                last = rows[-1][key]
+            for row in (typed_rows(rows, self.column_types()) if typed else rows):
+                if added:
+                    # The key was added for the pages only.
+                    row = dict(row)
+                    row.pop(key, None)
+                yield row
+            if len(rows) < page_size:
+                return
 
     def labels(self, query, database=None, group=None):
         """
@@ -220,7 +313,7 @@ class EPOQueries():
         """
         saved = self.list()
         databases = None
-        tables = self.__tables() if parameters else {}
+        tables = self.tables() if parameters else {}
         filters = {column: _runtime_criteria(column, value, tables, tz)
                    for column, value in (parameters or {}).items()}
         run_at = (now or datetime.datetime.now()).strftime('%Y-%m-%d %H:%M')
@@ -294,16 +387,6 @@ class EPOQueries():
                             notes, [column for column in report.runtime_columns()
                                     if column not in filters],
                             {column: criteria.to_squid() for column, criteria in filters.items()})
-
-    def __tables(self):
-        """
-        Returns the tables of the server (core.listTables): {target:
-        {'columns': {column: SQUID column type}, 'related': [targets]}}.
-        """
-        return {item['target']: {'columns': table_column_types(item.get('columns') or ''),
-                                 'related': sorted(table_columns(item.get('relatedTables') or
-                                                                 ''))}
-                for item in self.epo.call('core.listTables')}
 
     def system_ids(self, query, group=None):
         """

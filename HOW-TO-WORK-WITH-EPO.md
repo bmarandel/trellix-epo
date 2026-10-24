@@ -460,6 +460,26 @@ epo.queries.run('Alerts', group='Change Control')      # a name used in two grou
   grouping columns), not the rows of its table view.
 - 11 default queries have the same name in Application Control and Change
   Control: `get()`, `run()` and `labels()` then need the group.
+- `run(query, typed=True)` gives the values as the console shows them,
+  from the column types of `core.listTables` (read once): dates as
+  `datetime` (with the offset of the server), booleans, IPv4 addresses
+  instead of their IPv6 form (`0:0:0:0:0:FFFF:C0A8:641E` is
+  `192.168.100.30`), and the labels of the codes (`ManagedState` 1 is
+  `Managed`, a client event Error 83 `Unknown failure occurred on property
+  collection`: 322 columns of 80 tables, `trellix_epo.squidenums`). A code
+  without a label (e.g. the `ioc.match` category, stored in the database)
+  is kept.
+- The Web API sends all the rows of a query at once, without a limit (the
+  26280 rows of `EPOEvents` of the lab in one 9 MB answer): read a big
+  table with `epo.queries.iter_rows(query)`, page by page on its `AutoID`
+  (or `key=`); `examples/query_export.py` exports a saved query or a table
+  to CSV or Markdown that way.
+
+  ```python
+  for row in epo.queries.iter_rows(Query('EPOEvents').select(
+          'DetectedUTC', 'TargetHostName', 'ThreatName'), page_size=5000, typed=True):
+      ...
+  ```
 - The syntax, the operators of each column type and the traps are in the
   ePO Web API guide; only the common
   operators have a helper (`eq`, `ne`, `contains`, `starts_with`,
