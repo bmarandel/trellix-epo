@@ -33,25 +33,30 @@ ePO server and covers the other domains of the server.
 | Trellix Agent | Troubleshooting | Full read/write | Yes |
 | Trellix Agent | Custom Properties | Full read/write | Yes |
 | Trellix Agent | Product Improvement Program (Telemetry) | Full read/write | Yes |
+| System Information Reporter | Collect Data - General | Full read/write: collected items, custom environment variable, registry queries, schedule, file and folder search | Yes |
+| System Information Reporter | Set Registry - Registry General | Full read/write: registry values (create/delete), backup files, registry restore | Yes |
 | ENS Common | Options | Full read/write (passwords: see How to work with policies) | Yes |
 | ENS Threat Prevention | On-Access Scan | Full read/write | Yes |
 | ENS Threat Prevention | On-Demand Scan | Full read/write | Yes |
-| ENS Threat Prevention | Exploit Prevention | Full read/write: signatures/expert rules, exclusions, Application Protection Rules (user-defined created/edited/removed, Trellix-defined status/inclusion/executables/notes) | Yes |
 | ENS Threat Prevention | Access Protection | Full read/write: rules (user-defined created/edited/removed, Trellix-defined Block/Report/executables/notes), subrules, exclusions | Yes |
+| ENS Threat Prevention | Exploit Prevention | Full read/write: signatures/expert rules, exclusions, Application Protection Rules (user-defined created/edited/removed, Trellix-defined status/inclusion/executables/notes) | Yes |
 | ENS Threat Prevention | Options | Full read/write | Yes |
-| ENS Firewall | Rules | Full read/write: rules, groups (sub groups, location, timed group), networks, applications, schedule | Yes |
-| ENS Firewall | Options | Full read/write | Yes |
-| ENS Storage Protection | ICAP Policies | Full read/write: connection list, ICAP server, scan items, performance, actions, reports | Yes |
-| ENS Storage Protection | NetApp Policies | Full read/write: filers, filer account, scan items, exclusions, performance, actions, reports | Yes |
 | ENS Adaptive Threat Protection | Options | Full read/write | Yes |
 | ENS Adaptive Threat Protection | Dynamic Application Containment | Full read/write: containment rules (Block/Report), exclusions | Yes |
+| ENS Firewall | Rules | Full read/write: rules, groups (sub groups, location, timed group), networks, applications, schedule | Yes |
+| ENS Firewall | Options | Full read/write | Yes |
 | ENS Web Control | Options | Full read/write (Web Reporter password: kept, never set) | Yes |
 | ENS Web Control | Enforcement Messaging | Full read/write (15 languages) | Yes |
 | ENS Web Control | Block and Allow List | Full read/write: sites, file download rating actions | Yes |
 | ENS Web Control | Content Actions | Full read/write: web category blocking, rating actions | Yes |
 | ENS Web Control | Browser Control | Full read/write | Yes |
-| System Information Reporter | Collect Data - General | Full read/write: collected items, custom environment variable, registry queries, schedule, file and folder search | Yes |
-| System Information Reporter | Set Registry - Registry General | Full read/write: registry values (create/delete), backup files, registry restore | Yes |
+| ENS Storage Protection | ICAP Policies | Full read/write: connection list, ICAP server, scan items, performance, actions, reports | Yes |
+| ENS Storage Protection | NetApp Policies | Full read/write: filers, filer account, scan items, exclusions, performance, actions, reports | Yes |
+| Trellix EDR with Forensics | General | Full read/write, "Show Advanced" settings included (passwords, Forensics(HX) server: see How to work with policies) | Yes |
+| Trellix EDR with Forensics | Streaming | Full read/write: Trace, exclusions, Event streamer (event logs, file events, filters, OS events, DXL, Helix, syslog servers), Alerts, Process Tracker, Logon Tracker (S3 keys: see How to work with policies) | Yes |
+| Trellix EDR with Forensics | Detection | Full read/write: events, exclusions, registry key exclusions | Yes |
+| Trellix EDR with Forensics | Investigation | Full read/write: Real-Time Search, Network Flow, File Hashing, exclusions | Yes |
+| Trellix EDR with Forensics | Remediation | Full read/write: Host Remediation, containment page (by hand with title and logo, or from URL), messages and exclusions, allowed IP addresses (password: see How to work with policies) | Yes |
 | Solidcore - General | Configuration (Client) | Full read/write (CLI password: raw hashes only) | Yes |
 | Solidcore - General | Exception Rules (Windows/Unix) | Full read/write | Yes |
 | Solidcore - Application Control | Application Control Options (Windows/Unix) | Full read/write | Yes |
@@ -59,11 +64,6 @@ ePO server and covers the other domains of the server.
 | Solidcore - Change Control | Change Control Rules (Windows/Unix) | Full read/write (all tabs); Rule Groups added/removed | Yes |
 | Solidcore - Integrity Monitor | Integrity Monitoring Rules (Windows/Unix) | Full read/write (all tabs); Rule Groups added/removed | Yes |
 | Solidcore | Rule Groups (Application Control, Change Control, Integrity Monitor) | Full read/write of the `scor.rulegroup.export` / `import` files; Markdown of a group or of all the groups, with the policies using them | Yes |
-| Trellix EDR with Forensics | General | Full read/write, "Show Advanced" settings included (passwords, Forensics(HX) server: see How to work with policies) | Yes |
-| Trellix EDR with Forensics | Streaming | Full read/write: Trace, exclusions, Event streamer (event logs, file events, filters, OS events, DXL, Helix, syslog servers), Alerts, Process Tracker, Logon Tracker (S3 keys: see How to work with policies) | Yes |
-| Trellix EDR with Forensics | Detection | Full read/write: events, exclusions, registry key exclusions | Yes |
-| Trellix EDR with Forensics | Investigation | Full read/write: Real-Time Search, Network Flow, File Hashing, exclusions | Yes |
-| Trellix EDR with Forensics | Remediation | Full read/write: Host Remediation, containment page (by hand with title and logo, or from URL), messages and exclusions, allowed IP addresses (password: see How to work with policies) | Yes |
 
 The "Markdown report" column tells which policy types support the Markdown
 export (`to_markdown()` / `save_markdown()`): all of them, and the Solidcore
@@ -73,20 +73,20 @@ Trellix Agent policy coverage is complete - all 5 Trellix Agent policy types are
 
 Endpoint Security (ENS) policy coverage is complete - all 15 ENS policy types
 of the ePO Policy Catalog are implemented: Common (Options), Threat Prevention
-(On-Access Scan, On-Demand Scan, Exploit Prevention, Access Protection,
-Options), Firewall (Rules, Options), Adaptive Threat Protection (Options,
-Dynamic Application Containment) and Web Control (Options, Enforcement
+(On-Access Scan, On-Demand Scan, Access Protection, Exploit Prevention,
+Options), Adaptive Threat Protection (Options, Dynamic Application
+Containment), Firewall (Rules, Options) and Web Control (Options, Enforcement
 Messaging, Block and Allow List, Content Actions, Browser Control), in the
-`es` subpackage (`es.cm`, `es.tp`, `es.fw`, `es.atp`, `es.wc`). ENS
+`es` subpackage (`es.cm`, `es.tp`, `es.atp`, `es.fw`, `es.wc`). ENS
 Storage Protection, a separate product, is supported too (`es.sp`).
+
+Trellix EDR with Forensics (ePO product XCLIENT_META, extension 50.3) is
+supported in the `edrf` subpackage: all policy types.
 
 Solidcore (Trellix Application and Change Control) policy coverage is complete -
 all 13 Solidcore policy types of the ePO Policy Catalog are implemented, in the
 `sc` subpackage (`sc.gen`, `sc.awl`, `sc.cc`, `sc.fim`, named after the ePO
 feature IDs SCOR_GEN, SCOR_AWL, SCOR_CC and SCOR_FIM).
-
-Trellix EDR with Forensics (ePO product XCLIENT_META, extension 50.3) is
-supported in the `edrf` subpackage: all policy types.
 
 ## Installation
 
@@ -138,8 +138,8 @@ epo.queries.run('Inactive Agents')                # rows of a saved query
 ## Learn more
 
 - [How to work with policies](https://github.com/bmarandel/trellix-epo/blob/main/HOW-TO-WORK-WITH-POLICIES.md): policy objects
-  of each product, setting checks, Markdown documentation, Solidcore Rule
-  Groups, EDR with Forensics.
+  of each product, setting checks, Markdown documentation, EDR with
+  Forensics, Solidcore Rule Groups.
 - [How to work with ePO](https://github.com/bmarandel/trellix-epo/blob/main/HOW-TO-WORK-WITH-EPO.md): the Web API client and
   every domain of the server (systems, tags, assignments, tasks, repository,
   users, events, queries and reports, agents, deployments, DXL/TIE, Solidcore
@@ -149,11 +149,11 @@ epo.queries.run('Inactive Agents')                # rows of a saved query
 
 The [`examples/`](examples/) directory has short, runnable scripts covering
 Trellix Agent (General/Repository), ENS Threat Prevention (On-Access Scan,
-On-Demand Scan, process exclusions), ENS Firewall (Rules reporting and editing), and
-Solidcore (Application Control, Integrity Monitor and Change Control policies,
-Rule Groups - some of them working directly against an ePO server), Trellix
-EDR with Forensics (best practices and example exclusions applied to copies of
-the policies) and client tasks (ENS deployment from the repository, product
+On-Demand Scan, process exclusions), ENS Firewall (Rules reporting and editing),
+Trellix EDR with Forensics (best practices and example exclusions applied to
+copies of the policies), Solidcore (Application Control, Integrity Monitor and
+Change Control policies, Rule Groups - some of them working directly against
+an ePO server) and client tasks (ENS deployment from the repository, product
 update, Solidcore activation and a Solidcore maintenance window) and the
 System Tree (groups and systems from a CSV list, Markdown report), the
 policy assignments (Markdown report), the server tasks (run and wait) and

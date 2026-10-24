@@ -2,8 +2,8 @@
 
 This guide shows how to read, inspect, change and write the policies of the
 Trellix products with the `trellix_epo` library, product by product (Trellix
-Agent, ENS, Solidcore and its Rule Groups, System Information Reporter, EDR
-with Forensics), and how to document them in Markdown. The policies come from
+Agent, System Information Reporter, ENS, EDR with Forensics, Solidcore and
+its Rule Groups), and how to document them in Markdown. The policies come from
 an export of the Policy Catalog (Export, or `policy.export` of the Web API)
 and go back to ePO by an import: exporting, importing and assigning them
 from a script is in [How to work with ePO](HOW-TO-WORK-WITH-EPO.md); the
@@ -13,16 +13,19 @@ from a script is in [How to work with ePO](HOW-TO-WORK-WITH-EPO.md); the
 
 - [Policy objects](#policy-objects)
 - [Policy documentation (Markdown)](#policy-documentation-markdown)
-- [ENS Access Protection rules](#ens-access-protection-rules)
-- [ENS Storage Protection](#ens-storage-protection)
-- [ENS Common](#ens-common)
-- [ENS Adaptive Threat Protection](#ens-adaptive-threat-protection)
-- [ENS Web Control](#ens-web-control)
+- [Trellix Agent](#trellix-agent)
 - [System Information Reporter](#system-information-reporter)
+- [ENS Common](#ens-common)
+- [ENS Threat Prevention](#ens-threat-prevention)
+  - [ENS Access Protection rules](#ens-access-protection-rules)
+  - [ENS Exploit Prevention](#ens-exploit-prevention)
+- [ENS Adaptive Threat Protection](#ens-adaptive-threat-protection)
 - [ENS Firewall rules](#ens-firewall-rules)
+- [ENS Web Control](#ens-web-control)
+- [ENS Storage Protection](#ens-storage-protection)
+- [Trellix EDR with Forensics](#trellix-edr-with-forensics)
 - [Solidcore](#solidcore)
   - [Solidcore Rule Groups](#solidcore-rule-groups)
-- [Trellix EDR with Forensics](#trellix-edr-with-forensics)
 - [Address checks](#address-checks)
 
 ## Policy objects
@@ -77,12 +80,6 @@ server keeps 3072 characters per setting and truncates the rest, even on
 import (a long Exploit Prevention Expert Rule is split over several
 settings, as the console does).
 
-The Trellix Agent General policy also holds the TLS cipher suites of the
-agent 5.8.7 (extension 5.8.7), which no console page shows:
-`TAPolicyGeneral.cipher_suites` (TLS 1.2) and `tls13_cipher_suites` read
-them, and the Markdown export lists them. They are read only: the ePO
-server manages them.
-
 ## Policy documentation (Markdown)
 
 Most companies must keep a documentation of the security policies they
@@ -101,55 +98,52 @@ policy.save_markdown('On-Access Scan - My Custom Policy.md',
 
 Available for all Trellix (McAfee) Agent policy types (General, Repository,
 Troubleshooting, Custom Properties, Product Improvement Program), System
-Information Reporter (Collect Data, Set Registry), all Solidcore
-policy types (the rules policies list their Rule Groups, then the tabs of My
-Rules and of each shared Rule Group) and all ENS
-policy types: Threat Prevention (On-Access Scan,
-On-Demand Scan, Exploit Prevention, Access Protection, Options), Adaptive
-Threat Protection (Options, Dynamic Application Containment), Web Control
-(all 5 policy types), Storage Protection (ICAP, NetApp) and Firewall
-(Options, and Rules documented as a firewall review: a rule summary numbered
-in evaluation order, then one detail card per group/rule). Labels, order and
+Information Reporter (Collect Data, Set Registry), all ENS policy types:
+Common (Options), Threat Prevention (On-Access Scan, On-Demand Scan, Access
+Protection, Exploit Prevention, Options), Adaptive Threat Protection
+(Options, Dynamic Application Containment), Firewall (Options, and Rules
+documented as a firewall review: a rule summary numbered in evaluation
+order, then one detail card per group/rule), Web Control (all 5 policy
+types) and Storage Protection (ICAP, NetApp), all EDR with Forensics policy
+types and all Solidcore policy types (the rules policies list their Rule
+Groups, then the tabs of My Rules and of each shared Rule Group). Labels, order and
 displayed items were checked against the ePO 5.10 console (e.g. Exploit
 Prevention lists the same 486 signatures as the console). See
 `examples/policy_documentation.py`.
 
-## ENS Access Protection rules
+## Trellix Agent
+
+The Trellix Agent General policy also holds the TLS cipher suites of the
+agent 5.8.7 (extension 5.8.7), which no console page shows:
+`TAPolicyGeneral.cipher_suites` (TLS 1.2) and `tls13_cipher_suites` read
+them, and the Markdown export lists them. They are read only: the ePO
+server manages them.
+
+## System Information Reporter
 
 ```python
-from trellix_epo import (ESTPPolicyAccessProtection, APRule, APSubRule, APTarget,
-                                 APExecutable, APUserName)
+import datetime
+from trellix_epo import (SIRPolicies, SIRPolicyCollectData, SIRPolicySetRegistry,
+                                 SIRRegistryValue)
 
-rule = APRule('Block ransomware extensions', block=True, report=True)
-rule.add_executable(APExecutable('Backup agent', path='**\\backupagent.exe', inclusion='exclude'))
-rule.add_user_name(APUserName('Local\\System', inclusion='exclude'))
-rule.add_subrule(APSubRule('Ransomware extensions', APSubRule.FILES, ['create', 'rename'],
-                           targets=[APTarget('*.locky'), APTarget('*.lockbit')]))
-policy.add_rule(rule)                                  # policy: ESTPPolicyAccessProtection
-policy.set_rule_block('PREVENT_MIMIKATZ_CREATION', '1')  # Trellix-defined rule
+policies = SIRPolicies(xml_export)                # policy.export productId=SIR_____1000
+collect = SIRPolicyCollectData(policies.get_policy(SIRPolicies.COLLECT_DATA, 'My Default'))
+collect.set_collect('software', '1')              # see SIRPolicyCollectData.ITEMS
+collect.registry_queries = ['[HKLM]\\SOFTWARE\\Example\\Version']
+collect.files = ['[PROGRAMFILES]\\Example\\example.exe']
+collect.start_datetime = datetime.datetime(2026, 11, 1, 6, 0)
+
+registry = SIRPolicySetRegistry(policies.get_policy(SIRPolicies.SET_REGISTRY, 'My Default'))
+registry.set_values([SIRRegistryValue.create('Enabled', '[HKLM]\\SOFTWARE\\Example\\Enabled',
+                                             'REG_DWORD', '1', overwrite=True)],
+                    backup_file='Example-1')      # required by the console
 ```
 
-Subrule types and operation codes are listed in `APSubRule.OPERATIONS` (Windows)
-and `APSubRule.LINUX_OPERATIONS` (Linux rules), with the console labels.
-
-## ENS Storage Protection
-
-```python
-from trellix_epo import ESSPPolicies, ESSPPolicyNetApp, SPExclusion
-
-policies = ESSPPolicies(xml_export)               # policy.export productId=VSESTOMD1300
-policy = ESSPPolicyNetApp(policies.get_policy('VSES1000_Netapp_Policies', 'My Default'))
-policy.overwrite_filer_list = '1'
-policy.filer_list = ['nas01.example.com', '10.0.0.20']
-policy.set_file_types_to_scan(ESSPPolicyNetApp.SPECIFIED_ONLY, ['doc', 'pdf'], no_extension=True)
-policy.add_exclusion(SPExclusion.pattern('D:\\Backup\\', subfolders=True))
-policy.add_exclusion(SPExclusion.file_age(30, SPExclusion.CREATED))
-policy.set_threat_actions(ESSPPolicyNetApp.CLEAN, ESSPPolicyNetApp.DELETE)
-```
-
-`ESSPPolicyICAP` handles the ICAP Policies (connection list, ICAP server bind
-address and port) with the same Scan Items, Performance, Actions and Reports
-methods.
+The two SIR policy categories share the typeid "General": `SIRPolicies` uses
+the feature IDs (`SIRPolicies.COLLECT_DATA`, `SIRPolicies.SET_REGISTRY`) as
+policy types. Paths are checked as in the console: registry paths start with
+a hive (`[HKLM]\\`...), files and folders with `[SYSTEMDRIVE]\\`,
+`[SystemRoot]\\`, `[PROGRAMFILES]\\`, `[COMMONPROGRAMFILES]\\` or `{A}\\` to `{Z}\\`.
 
 ## ENS Common
 
@@ -174,6 +168,77 @@ the passwords defined in the console. After importing a policy in Standard
 access or Lock client interface mode, or with "Require password to uninstall
 the client", define its passwords again in the ePO console. The library never
 sets them; the Markdown export only says they are defined in the console.
+
+## ENS Threat Prevention
+
+The On-Access Scan, On-Demand Scan and Options policies
+are read and changed through their properties (see Policy objects); the
+Access Protection rules and the Exploit Prevention signatures, exclusions and
+Application Protection Rules have their own classes.
+
+### ENS Access Protection rules
+
+```python
+from trellix_epo import (ESTPPolicyAccessProtection, APRule, APSubRule, APTarget,
+                                 APExecutable, APUserName)
+
+rule = APRule('Block ransomware extensions', block=True, report=True)
+rule.add_executable(APExecutable('Backup agent', path='**\\backupagent.exe', inclusion='exclude'))
+rule.add_user_name(APUserName('Local\\System', inclusion='exclude'))
+rule.add_subrule(APSubRule('Ransomware extensions', APSubRule.FILES, ['create', 'rename'],
+                           targets=[APTarget('*.locky'), APTarget('*.lockbit')]))
+policy.add_rule(rule)                                  # policy: ESTPPolicyAccessProtection
+policy.set_rule_block('PREVENT_MIMIKATZ_CREATION', '1')  # Trellix-defined rule
+```
+
+Subrule types and operation codes are listed in `APSubRule.OPERATIONS` (Windows)
+and `APSubRule.LINUX_OPERATIONS` (Linux rules), with the console labels.
+
+### ENS Exploit Prevention
+
+```python
+from trellix_epo import (ESTPPolicyExploitPrevention, EPExclusion, EPExecutable, EPAppRule,
+                         APExecutable, SearchFilter, State, Severity)
+
+# policy: ESTPPolicyExploitPrevention
+print(policy)          # <ESTPPolicyExploitPrevention 'My Default': 653 signatures, ...>
+
+# Signatures: Block and Report of a Trellix-defined signature, an Expert Rule
+policy.set_signatures_block('3841', State.ENABLED)
+policy.set_signatures_report('3841', State.ENABLED)
+policy.signatures_add('Protect demo file', Severity.MEDIUM, State.DISABLED, State.ENABLED,
+                      'Files', expert_rule_text, notes='Demo Expert Rule')
+
+# The signatures of the console filter (Type, Severity, Status, Origin, OS)
+print(policy.signatures_list(SearchFilter(['Files'], ['High'], ['Enabled', 'Disabled'],
+                                          ['Trellix-defined'], ['Windows'])))
+
+# Exclusions, as the console "Add" dialog of each Exclusion Type
+policy.add_exclusion(EPExclusion.file_process_registry(
+    'Backup agent', [EPExecutable('**\\backupagent.exe',
+                                  signer='C=US, O=Backup Corp, CN=Backup Corp')]))
+policy.add_exclusion(EPExclusion.network_ips(ip_addresses='10.0.0.50',
+                                             notes='Vulnerability scanner'))
+
+# Application Protection Rules: a user-defined rule, a Trellix-defined one disabled
+rule = EPAppRule('In-house tool')
+rule.add_executable(APExecutable('In-house tool', path='**\\inhousetool.exe'))
+policy.add_application_rule(rule)
+rule = policy.get_application_rule('Microsoft Word Viewer')
+rule.enabled = False
+policy.update_application_rule(rule)
+```
+
+The exclusion types are those of the console: `EPExclusion.illegal_api()`
+(Illegal API Use - Buffer Overflow, with a caller module and an API name),
+`file_process_registry()`, `service()`, `network_ips()` and `linux()`; each
+checks its fields as the console does (at most 10 processes, SIDs, user and
+group names, hostnames, registry keys, IP addresses and ranges). The library
+writes the exclusions for the current clients and the down-level copies ePO
+keeps for older clients. An Expert Rule longer than 3072 characters is split
+over several settings, as the console does. For a Trellix-defined
+Application Protection Rule only the status, inclusion status, executables
+and notes can be changed, as in the console. See `examples/exploit_prevention.py`.
 
 ## ENS Adaptive Threat Protection
 
@@ -207,60 +272,6 @@ policy only holds the rule group, the rules come from a static list of the
 ATP content 1807 (`trellix_epo.es.atp.rules`), updated with the library
 releases when Trellix changes the content.
 
-## ENS Web Control
-
-```python
-from trellix_epo import (ESWCPolicies, ESWCPolicyOptions, ESWCPolicyBlockAllowList, WCSite,
-                                 ESWCPolicyContentActions, ESWCPolicyMessaging, RatingActions)
-
-policies = ESWCPolicies(xml_export)               # policy.export productId=ENDP_WP_1000
-options = ESWCPolicyOptions(policies.get_policy('EWC_General', 'My Default'))
-options.set_option('bGtiFailClose', '1')          # see ESWCPolicyOptions.options()
-options.excluded_ips = ['10.0.0.0/8', '192.168.56-68.1-5']
-
-lists = ESWCPolicyBlockAllowList(policies.get_policy('EWC_BlockAndAllowList', 'My Default'))
-lists.add_site(WCSite('example.com', WCSite.BLOCK, 'Not work related'))
-
-content = ESWCPolicyContentActions(policies.get_policy('EWC_ContentFiltering', 'My Default'))
-content.set_category('Gambling', '1')             # code or console label
-content.site_actions = RatingActions(red=RatingActions.BLOCK, yellow=RatingActions.BLOCK,
-                                     unrated=RatingActions.WARN)
-
-messages = ESWCPolicyMessaging(policies.get_policy('EWC_EnforcementMessaging', 'My Default'))
-messages.set_message('szBlock', 'Ce site est interdit.', 'fr')
-messages.md_languages = ['en', 'fr']              # languages of the Markdown export
-```
-
-`ESWCPolicyBrowserControl` blocks browsers by ID (`set_block('OPERA', '1')`).
-The Web Reporter password is encrypted by the ePO server: it must be defined
-in the console, the library keeps it and never writes it in the Markdown export.
-
-## System Information Reporter
-
-```python
-import datetime
-from trellix_epo import (SIRPolicies, SIRPolicyCollectData, SIRPolicySetRegistry,
-                                 SIRRegistryValue)
-
-policies = SIRPolicies(xml_export)                # policy.export productId=SIR_____1000
-collect = SIRPolicyCollectData(policies.get_policy(SIRPolicies.COLLECT_DATA, 'My Default'))
-collect.set_collect('software', '1')              # see SIRPolicyCollectData.ITEMS
-collect.registry_queries = ['[HKLM]\\SOFTWARE\\Example\\Version']
-collect.files = ['[PROGRAMFILES]\\Example\\example.exe']
-collect.start_datetime = datetime.datetime(2026, 11, 1, 6, 0)
-
-registry = SIRPolicySetRegistry(policies.get_policy(SIRPolicies.SET_REGISTRY, 'My Default'))
-registry.set_values([SIRRegistryValue.create('Enabled', '[HKLM]\\SOFTWARE\\Example\\Enabled',
-                                             'REG_DWORD', '1', overwrite=True)],
-                    backup_file='Example-1')      # required by the console
-```
-
-The two SIR policy categories share the typeid "General": `SIRPolicies` uses
-the feature IDs (`SIRPolicies.COLLECT_DATA`, `SIRPolicies.SET_REGISTRY`) as
-policy types. Paths are checked as in the console: registry paths start with
-a hive (`[HKLM]\\`...), files and folders with `[SYSTEMDRIVE]\\`,
-`[SystemRoot]\\`, `[PROGRAMFILES]\\`, `[COMMONPROGRAMFILES]\\` or `{A}\\` to `{Z}\\`.
-
 ## ENS Firewall rules
 
 ```python
@@ -289,95 +300,52 @@ or `FWAddress.LOCAL_SUBNET`, `TRUSTED`, `ANY_IPV4`, `ANY_IPV6`). Rules and group
 locked by the catalog (shown with a "View" link in the console, e.g. "Trellix
 core networking") can't be changed. See `examples/firewall_rule_editing.py`.
 
-## Solidcore
-
-Solidcore policies are exported all together, for every Solidcore feature
-(`policy.export productId=SOLIDCORE_META` with the ePO API). Unlike the other
-products, a Solidcore policy is a list of rules, plus references to shared Rule
-Groups: each tab of the ePO console has its own list methods.
+## ENS Web Control
 
 ```python
-from trellix_epo import SCPolicies, SCAWLPolicyRules, SCException
+from trellix_epo import (ESWCPolicies, ESWCPolicyOptions, ESWCPolicyBlockAllowList, WCSite,
+                                 ESWCPolicyContentActions, ESWCPolicyMessaging, RatingActions)
 
-with open('SOLIDCORE_META_policies.xml', 'rb') as f:
-    policies = SCPolicies(f.read())
+policies = ESWCPolicies(xml_export)               # policy.export productId=ENDP_WP_1000
+options = ESWCPolicyOptions(policies.get_policy('EWC_General', 'My Default'))
+options.set_option('bGtiFailClose', '1')          # see ESWCPolicyOptions.options()
+options.excluded_ips = ['10.0.0.0/8', '192.168.56-68.1-5']
 
-# Copy an Application Control Rules policy (shared Rule Groups are kept)
-policy = SCAWLPolicyRules(policies.new_policy('AWL Rules (Windows)', 'My Copy',
-                                              template='My Rules Policy'))
-print(policy.get_rule_group_names())
+lists = ESWCPolicyBlockAllowList(policies.get_policy('EWC_BlockAndAllowList', 'My Default'))
+lists.add_site(WCSite('example.com', WCSite.BLOCK, 'Not work related'))
 
-policy.add_updater('C:\\Program Files\\MyApp\\updater.exe', 'MyApp updater')
-policy.add_exclusion(SCException.CASP, 'legacy.exe')
-policy.add_execution_control_rule('powershell.exe', 'block',
-                                  [('command_line', 'matches', '.*-enc.*')])
-policy.save_to_file('My Copy.xml')
+content = ESWCPolicyContentActions(policies.get_policy('EWC_ContentFiltering', 'My Default'))
+content.set_category('Gambling', '1')             # code or console label
+content.site_actions = RatingActions(red=RatingActions.BLOCK, yellow=RatingActions.BLOCK,
+                                     unrated=RatingActions.WARN)
+
+messages = ESWCPolicyMessaging(policies.get_policy('EWC_EnforcementMessaging', 'My Default'))
+messages.set_message('szBlock', 'Ce site est interdit.', 'fr')
+messages.md_languages = ['en', 'fr']              # languages of the Markdown export
 ```
 
-### Solidcore Rule Groups
+`ESWCPolicyBrowserControl` blocks browsers by ID (`set_block('OPERA', '1')`).
+The Web Reporter password is encrypted by the ePO server: it must be defined
+in the console, the library keeps it and never writes it in the Markdown export.
 
-Rule Groups (Menu > Configuration > Solidcore Rules) are exported and imported
-with their own ePO API commands, `scor.rulegroup.export` and
-`scor.rulegroup.import` (without a Rule Group name, the export only contains
-the user defined Rule Groups). `SCRuleGroups` reads and writes those files, and
-each Rule Group is edited with the same methods as the matching policy tabs.
+## ENS Storage Protection
 
 ```python
-from trellix_epo import SCRuleGroups, SCAWLPolicyRules
+from trellix_epo import ESSPPolicies, ESSPPolicyNetApp, SPExclusion
 
-rule_groups = SCRuleGroups()   # or SCRuleGroups(<scor.rulegroup.export output>)
-group = rule_groups.new_rule_group('My Apps', SCRuleGroups.APPLICATION_CONTROL,
-                                   SCRuleGroups.WINDOWS)
-group.add_updater('C:\\Program Files\\MyApp\\updater.exe', 'MyApp updater')
-rule_groups.save_to_file('rule_group.xml')   # scor.rulegroup.import file=rule_group.xml
-
-policy = SCAWLPolicyRules(policies.get_policy('AWL Rules (Windows)', 'My Policy'))
-policy.add_rule_group(group)                 # policy.importPolicy, after the Rule Group
+policies = ESSPPolicies(xml_export)               # policy.export productId=VSESTOMD1300
+policy = ESSPPolicyNetApp(policies.get_policy('VSES1000_Netapp_Policies', 'My Default'))
+policy.overwrite_filer_list = '1'
+policy.filer_list = ['nas01.example.com', '10.0.0.20']
+policy.set_file_types_to_scan(ESSPPolicyNetApp.SPECIFIED_ONLY, ['doc', 'pdf'], no_extension=True)
+policy.add_exclusion(SPExclusion.pattern('D:\\Backup\\', subfolders=True))
+policy.add_exclusion(SPExclusion.file_age(30, SPExclusion.CREATED))
+policy.set_threat_actions(ESSPPolicyNetApp.CLEAN, ESSPPolicyNetApp.DELETE)
 ```
 
-ePO links a policy to a Rule Group by its name: import the Rule Group before
-the policy that uses it. An existing Rule Group is only replaced by
-`scor.rulegroup.import` with `override=true` (otherwise the import fails, even
-though the API answers success - check the "Import Solidcore Rule Groups"
-server task).
-
-Not tested: the Users tab of Application Control and Change Control was only
-checked with single users (`add_trusted_user()`); the Active Directory groups
-imported with "AD Import" (and their "Include Subgroups" column) are kept as
-they are but were not tested.
-
-The Rule Groups have their Markdown documents too, laid out as the policy
-documents and with the same tables as the policy tabs: one Rule Group
-(`to_markdown()` / `save_markdown()`), or all the Rule Groups of an export
-with a summary table (`SCRuleGroups.to_markdown()`). Given the Solidcore
-policies (`policy.export productId=SOLIDCORE_META`), they also list the
-policies using each Rule Group:
-
-```python
-from trellix_epo import EPOClient, SCRuleGroups
-
-epo = EPOClient.from_environment()
-policies = epo.export_policies('SOLIDCORE_META')
-docker = epo.export_rule_group(SCRuleGroups.WINDOWS, SCRuleGroups.APPLICATION_CONTROL, 'Docker')
-print(docker)                     # <SCAWLRuleGroup 'Docker' (Application Control, Windows): 12 rules>
-docker.save_markdown('docker.md', policies)   # properties, policies using it, rules by tab
-```
-
-The export of `scor.rulegroup.export` without a name holds the user defined
-Rule Groups only; `examples/solidcore_rule_groups_report.py` documents every
-Rule Group of a type and platform, the ones predefined by Trellix included.
-
-To rename a Rule Group in ePO, use `scor.rulegroup.rename <WIN|UNIX>
-<APPLICATION_CONTROL|CHANGE_CONTROL|INTEGRITY_MONITOR> <old name> <new name>`:
-ePO renames it in the policies using it too. `SCRuleGroups.rename_rule_group()`
-renames a user defined Rule Group in an export file (importing it creates a new
-Rule Group), and `SCPolicy.rename_rule_group()` updates a policy export taken
-before the rename.
-
-Note: ePO stores some Solidcore policies under an internal type name, used as
-`type_id` (e.g. `Lockdown Rules` for Configuration (Client), `Attr Rules
-(Windows)` for Exception Rules (Windows), `Mon Rules (Unix)` for Integrity
-Monitoring Rules (Unix)); `SCPolicies.list()` shows them.
+`ESSPPolicyICAP` handles the ICAP Policies (connection list, ICAP server bind
+address and port) with the same Scan Items, Performance, Actions and Reports
+methods.
 
 ## Trellix EDR with Forensics
 
@@ -480,6 +448,96 @@ Notes:
   (`policy.importPolicy`) reads a UTF-8 file as ISO-8859-1 whatever the
   charset sent (`é` imported as `Ã©`); the Policy Catalog import of the
   console reads both forms right.
+
+## Solidcore
+
+Solidcore policies are exported all together, for every Solidcore feature
+(`policy.export productId=SOLIDCORE_META` with the ePO API). Unlike the other
+products, a Solidcore policy is a list of rules, plus references to shared Rule
+Groups: each tab of the ePO console has its own list methods.
+
+```python
+from trellix_epo import SCPolicies, SCAWLPolicyRules, SCException
+
+with open('SOLIDCORE_META_policies.xml', 'rb') as f:
+    policies = SCPolicies(f.read())
+
+# Copy an Application Control Rules policy (shared Rule Groups are kept)
+policy = SCAWLPolicyRules(policies.new_policy('AWL Rules (Windows)', 'My Copy',
+                                              template='My Rules Policy'))
+print(policy.get_rule_group_names())
+
+policy.add_updater('C:\\Program Files\\MyApp\\updater.exe', 'MyApp updater')
+policy.add_exclusion(SCException.CASP, 'legacy.exe')
+policy.add_execution_control_rule('powershell.exe', 'block',
+                                  [('command_line', 'matches', '.*-enc.*')])
+policy.save_to_file('My Copy.xml')
+```
+
+### Solidcore Rule Groups
+
+Rule Groups (Menu > Configuration > Solidcore Rules) are exported and imported
+with their own ePO API commands, `scor.rulegroup.export` and
+`scor.rulegroup.import` (without a Rule Group name, the export only contains
+the user defined Rule Groups). `SCRuleGroups` reads and writes those files, and
+each Rule Group is edited with the same methods as the matching policy tabs.
+
+```python
+from trellix_epo import SCRuleGroups, SCAWLPolicyRules
+
+rule_groups = SCRuleGroups()   # or SCRuleGroups(<scor.rulegroup.export output>)
+group = rule_groups.new_rule_group('My Apps', SCRuleGroups.APPLICATION_CONTROL,
+                                   SCRuleGroups.WINDOWS)
+group.add_updater('C:\\Program Files\\MyApp\\updater.exe', 'MyApp updater')
+rule_groups.save_to_file('rule_group.xml')   # scor.rulegroup.import file=rule_group.xml
+
+policy = SCAWLPolicyRules(policies.get_policy('AWL Rules (Windows)', 'My Policy'))
+policy.add_rule_group(group)                 # policy.importPolicy, after the Rule Group
+```
+
+ePO links a policy to a Rule Group by its name: import the Rule Group before
+the policy that uses it. An existing Rule Group is only replaced by
+`scor.rulegroup.import` with `override=true` (otherwise the import fails, even
+though the API answers success - check the "Import Solidcore Rule Groups"
+server task).
+
+Not tested: the Users tab of Application Control and Change Control was only
+checked with single users (`add_trusted_user()`); the Active Directory groups
+imported with "AD Import" (and their "Include Subgroups" column) are kept as
+they are but were not tested.
+
+The Rule Groups have their Markdown documents too, laid out as the policy
+documents and with the same tables as the policy tabs: one Rule Group
+(`to_markdown()` / `save_markdown()`), or all the Rule Groups of an export
+with a summary table (`SCRuleGroups.to_markdown()`). Given the Solidcore
+policies (`policy.export productId=SOLIDCORE_META`), they also list the
+policies using each Rule Group:
+
+```python
+from trellix_epo import EPOClient, SCRuleGroups
+
+epo = EPOClient.from_environment()
+policies = epo.export_policies('SOLIDCORE_META')
+docker = epo.export_rule_group(SCRuleGroups.WINDOWS, SCRuleGroups.APPLICATION_CONTROL, 'Docker')
+print(docker)                     # <SCAWLRuleGroup 'Docker' (Application Control, Windows): 12 rules>
+docker.save_markdown('docker.md', policies)   # properties, policies using it, rules by tab
+```
+
+The export of `scor.rulegroup.export` without a name holds the user defined
+Rule Groups only; `examples/solidcore_rule_groups_report.py` documents every
+Rule Group of a type and platform, the ones predefined by Trellix included.
+
+To rename a Rule Group in ePO, use `scor.rulegroup.rename <WIN|UNIX>
+<APPLICATION_CONTROL|CHANGE_CONTROL|INTEGRITY_MONITOR> <old name> <new name>`:
+ePO renames it in the policies using it too. `SCRuleGroups.rename_rule_group()`
+renames a user defined Rule Group in an export file (importing it creates a new
+Rule Group), and `SCPolicy.rename_rule_group()` updates a policy export taken
+before the rename.
+
+Note: ePO stores some Solidcore policies under an internal type name, used as
+`type_id` (e.g. `Lockdown Rules` for Configuration (Client), `Attr Rules
+(Windows)` for Exception Rules (Windows), `Mon Rules (Unix)` for Integrity
+Monitoring Rules (Unix)); `SCPolicies.list()` shows them.
 
 ## Address checks
 
