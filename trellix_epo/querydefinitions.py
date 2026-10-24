@@ -758,9 +758,11 @@ def table_columns(text):
 
     >>> sorted(table_columns('Name  Type\\n----  ----\\nAutoID  int\\nNodeName  string\\n'))
     ['AutoID', 'NodeName']
+    >>> sorted(table_columns('Name\\n------\\nEPOComputerProperties\\n'))   # relatedTables
+    ['EPOComputerProperties']
     """
     lines = text.splitlines()
     for index, line in enumerate(lines):
-        if re.match(r'\s*-+\s', line):
+        if re.match(r'\s*-+(\s|$)', line):
             return {line.split()[0] for line in lines[index + 1:] if line.strip()}
     return set()

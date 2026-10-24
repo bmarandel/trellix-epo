@@ -40,11 +40,13 @@ Server behaviours (checked on ePO 5.10 Update 7):
 
 import copy
 import datetime
+import re
 
+from .criteria import Criteria, display_type
 from .epo import EPOError
-from .querydefinitions import where_squid
+from .querydefinitions import table_columns, where_squid
 from .reportdefinitions import QUERY_CHART, QUERY_TABLE, ReportResult
-from .squid import Query, SavedQuery
+from .squid import Expression, Query, SavedQuery, squid_format
 
 # The column of the system id in a query on EPOLeafNode (returned by
 # core.executeQuery although core.listTables doesn't mark it selectable).
@@ -165,7 +167,8 @@ class EPOQueries():
                                  output='verbose')
         return verbose_labels(rows, text)
 
-    def run_report(self, report, labels=True, now=None):
+    def run_report(self, report, labels=True, now=None, parameters=None,
+                   tz=datetime.timezone.utc):
         """
         Runs the queries of a report and returns its data (ReportResult, to
         write as JSON or Markdown). The Web API can't run a report: each
@@ -176,24 +179,50 @@ class EPOQueries():
         BooleanPieChart_Alias.ChartColor, 1 for the rows matching its green
         criteria, written under its Markdown table). A query the server
         doesn't have is not run (its item gets an "error"): import the
-        report in the console (Import Definitions imports its queries too),
-        then run it again. The Runtime Parameters of the report (its
-        filters) are not applied: the result lists them as not applied.
+        report in the console (Import Definitions) imports its queries too,
+        then run it again.
 
-        Calls: core.listQueries, core.listDatabases when a query is of
-        another database, then core.executeQuery per query (two with the
-        labels: the console labels of the columns, read with
-        :output=verbose, for the Markdown table).
+        Runtime Parameters (parameters): as the server does for a report
+        run, the criteria of a column apply to each query whose target is
+        the table of the column or one of its related tables (core
+        .listTables), joined to its condition with "and". A query shown as
+        a table then runs as the definition of the report with the criteria
+        (by id, the server ignores an added condition); another display (a
+        chart, a summary table) runs by id, unfiltered, its item listing
+        the parameters as not applied (the library doesn't group rows). The Runtime
+        Parameters the report declares without a value are listed as not
+        applied.
 
-        Example: epo.queries.run_report(ReportDefinitionList.load_from_file(
-        'ePO Summary Report.xml').reports[0]).save_to_file('summary.md').
+        Calls: core.listQueries, core.listTables with parameters,
+        core.listDatabases when a query is of another database, then
+        core.executeQuery per query (two with the labels: the console
+        labels of the columns, read with :output=verbose, for the Markdown
+        table).
+
+        Example: epo.queries.run_report(report, parameters={
+        'EPOComputerProperties.OSPlatform': '( where ( eq '
+        'EPOComputerProperties.OSPlatform "Server" ) )'}).save_to_file('r.md').
 
         :param: report: The ReportDefinition.
         :param: labels: Read the console labels of the columns.
         :param: now: The time of the run (datetime), now when None.
+        :param: parameters: {column: criteria}, the criteria of a column as
+                            a criteria.Criteria, a SQUID text "( where ...
+                            )", a squid condition (eq(...)) or the XML of
+                            the console criteria builder (the values as the
+                            console types them, typed by the column types of
+                            core.listTables); its conditions are on that
+                            column.
+        :param: tz: The time zone of the ePO server (its operating system),
+                    for the dates of an XML criteria.
+        :raise: ValueError: A criteria the console builder can't show, or a
+                            condition on another column.
         """
         saved = self.list()
         databases = None
+        tables = self.__tables() if parameters else {}
+        filters = {column: _runtime_criteria(column, value, tables, tz)
+                   for column, value in (parameters or {}).items()}
         run_at = (now or datetime.datetime.now()).strftime('%Y-%m-%d %H:%M')
         items, all_labels, notes = [], {}, {}
         for element in report.flat_elements():
@@ -201,9 +230,38 @@ class EPOQueries():
             if element.type in (QUERY_CHART, QUERY_TABLE) and element.query is not None:
                 query = element.query
                 item['query'] = query.name
+                applied = [column for column in filters
+                           if _applies_to(column, query.target, tables)]
+                # Only a query shown as a table (a new definition has no display).
+                filtered = bool(applied) and query.summary.get('orion.query.type', 'table.table') \
+                    == 'table.table'
                 found = [one for one in saved if one.name == query.name and
                          one.target == query.target]
-                if not found:
+                database = None
+                if len(found) == 1 and found[0].database_type or filtered and '.' in query.target:
+                    databases = self.databases() if databases is None else databases
+                    kind = found[0].database_type if len(found) == 1 and \
+                        found[0].database_type else query.target.split('.')[0]
+                    names = [name for name, one_kind in databases.items() if one_kind == kind]
+                    database = names[0] if len(names) == 1 else None
+                if len(found) == 1:
+                    item.update(queryId=found[0].id, group=found[0].group)
+                if filtered:
+                    # The table view of the report definition, filtered.
+                    run = query.to_query()
+                    run.database = database
+                    run.where(*[Expression(squid_format(filters[column].tree()[1]))
+                                for column in applied])
+                    item['runtimeParameters'] = {column: filters[column].to_squid()
+                                                 for column in applied}
+                    try:
+                        item['rows'] = self.epo.call('core.executeQuery', **run.params())
+                        if labels and item['rows']:
+                            all_labels[len(items)] = self.labels(run)
+                    except EPOError as error:
+                        item.pop('rows', None)
+                        item['error'] = str(error)
+                elif not found:
                     item['error'] = ('Query not saved on the server: import the queries of the '
                                      'report (Import Definitions) to run it.')
                 elif len(found) > 1:
@@ -211,13 +269,8 @@ class EPOQueries():
                         ', '.join(one.group for one in found))
                 else:
                     one = found[0]
-                    item.update(queryId=one.id, group=one.group)
-                    database = None
-                    if one.database_type:
-                        databases = self.databases() if databases is None else databases
-                        names = [name for name, kind in databases.items()
-                                 if kind == one.database_type]
-                        database = names[0] if len(names) == 1 else None
+                    if applied:
+                        item['runtimeParametersNotApplied'] = applied
                     try:
                         item['rows'] = self.epo.call('core.executeQuery', queryId=one.id,
                                                      database=database)
@@ -238,7 +291,19 @@ class EPOQueries():
                 item['fontSize'] = element.get('fontSize')
             items.append(item)
         return ReportResult(report.name, report.description or '', run_at, items, all_labels,
-                            notes, report.runtime_columns())
+                            notes, [column for column in report.runtime_columns()
+                                    if column not in filters],
+                            {column: criteria.to_squid() for column, criteria in filters.items()})
+
+    def __tables(self):
+        """
+        Returns the tables of the server (core.listTables): {target:
+        {'columns': {column: SQUID column type}, 'related': [targets]}}.
+        """
+        return {item['target']: {'columns': table_column_types(item.get('columns') or ''),
+                                 'related': sorted(table_columns(item.get('relatedTables') or
+                                                                 ''))}
+                for item in self.epo.call('core.listTables')}
 
     def system_ids(self, query, group=None):
         """
@@ -327,3 +392,76 @@ def verbose_labels(rows, text):
     first = text.replace('\r\n', '\n').strip().split('\n\n')[0].splitlines()
     labels = [line.split(':', 1)[0].strip() for line in first if ':' in line]
     return dict(zip(rows[0], labels)) if len(labels) == len(rows[0]) else {}
+
+
+def table_column_types(text):
+    """
+    Returns the SQUID column types of a table of core.listTables (its
+    "columns" text: a header, a line of dashes, then "name type ..." per
+    column).
+
+    >>> table_column_types('Name  Type\\n----  ----\\nAutoID  int\\nNodeName  string\\n')
+    {'AutoID': 'int', 'NodeName': 'string'}
+    """
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        if re.match(r'\s*-+(\s|$)', line):
+            return {line.split()[0]: line.split()[1] for line in lines[index + 1:]
+                    if len(line.split()) > 1}
+    return {}
+
+
+def _applies_to(column, target, tables):
+    """
+    Tells whether a Runtime Parameter on a column applies to a query of a
+    target, as the server does: the table of the column is the target or a
+    related table of it, and has the column.
+
+    >>> tables = {'EPOLeafNode': {'columns': {'NodeName': 'string'},
+    ...                           'related': ['EPOComputerProperties']},
+    ...           'EPOComputerProperties': {'columns': {'OSType': 'string'}, 'related': []}}
+    >>> _applies_to('EPOComputerProperties.OSType', 'EPOLeafNode', tables)
+    True
+    >>> _applies_to('EPOLeafNode.NodeName', 'EPOComputerProperties', tables)
+    False
+    """
+    table, _, name = column.rpartition('.')
+    if table != target and table not in tables.get(target, {}).get('related', []):
+        return False
+    return name in tables.get(table, {}).get('columns', {})
+
+
+def _runtime_criteria(column, value, tables, tz):
+    """
+    Returns the criteria of a Runtime Parameter (criteria.Criteria, SQUID
+    text, squid condition or criteria builder XML), checked: conditions on
+    that column only.
+
+    >>> _runtime_criteria('A.B', '( where ( eq A.B 1 ) )', {}, None)
+    <Criteria ( where ( eq A.B 1  ) )>
+    >>> _runtime_criteria('A.B', '( where ( eq A.C 1 ) )', {}, None)
+    Traceback (most recent call last):
+    ValueError: Runtime Parameter A.B: condition on A.C.
+    """
+    if isinstance(value, Criteria):
+        criteria = value
+    elif hasattr(value, 'squid'):
+        criteria = Criteria.from_squid('(where {})'.format(value.squid()))
+    elif str(value).lstrip().startswith('<'):
+        def resolve(key, operator):
+            """
+            Returns the display type of a column from the server tables.
+            """
+            table, _, name = key.rpartition('.')
+            return display_type(tables.get(table, {}).get('columns', {}).get(name, 'string'),
+                                operator)
+        criteria = Criteria.from_xml(value, resolve, tz)
+    else:
+        criteria = Criteria.from_squid(value)
+    for condition in criteria:
+        if condition.key != column:
+            raise ValueError('Runtime Parameter {}: condition on {}.'.format(column, condition.key))
+    if not len(criteria):
+        raise ValueError('Runtime Parameter {}: no condition.'.format(column))
+    return criteria
+

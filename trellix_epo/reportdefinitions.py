@@ -633,7 +633,7 @@ class ReportResult():
     """
 
     def __init__(self, name, description, run_at, elements, labels=None, notes=None,
-                 runtime_parameters=None):
+                 runtime_parameters=None, parameters=None):
         """
         :param: name: The report name.
         :param: description: The report description.
@@ -650,6 +650,11 @@ class ReportResult():
                                     ReportDefinition.runtime_columns()):
                                     not applied, listed so that the reader
                                     knows the data is not filtered.
+        :param: parameters: The Runtime Parameters given to the run
+                            ({column: SQUID criteria}); each query item
+                            lists the ones applied to it
+                            ("runtimeParameters") or not applied to it
+                            ("runtimeParametersNotApplied": a chart).
         """
         self.name = name
         self.description = description
@@ -658,6 +663,7 @@ class ReportResult():
         self.labels = labels or {}
         self.notes = notes or {}
         self.runtime_parameters = list(runtime_parameters or [])
+        self.parameters = dict(parameters or {})
 
     def __repr__(self):
         """
@@ -672,6 +678,8 @@ class ReportResult():
         Returns the report data: name, description, run time and elements.
         """
         data = {'report': self.name, 'description': self.description, 'runAt': self.run_at}
+        if self.parameters:
+            data['runtimeParameters'] = self.parameters
         if self.runtime_parameters:
             data['runtimeParametersNotApplied'] = self.runtime_parameters
         data['elements'] = self.elements
@@ -716,6 +724,9 @@ class ReportResult():
         if self.description:
             lines += [Policy.md_escape(self.description), '']
         lines += ['Run on {}.'.format(self.run_at)]
+        for column, criteria in self.parameters.items():
+            lines += ['', 'Runtime parameter {}: `{}`.'.format(Policy.md_escape(column),
+                                                               criteria.replace('`', "'"))]
         if self.runtime_parameters:
             lines += ['', 'Runtime parameters of the report, not applied: {}.'.format(
                 ', '.join(Policy.md_escape(column) for column in self.runtime_parameters))]
@@ -735,6 +746,10 @@ class ReportResult():
                     lines.append('No data.')
                 if index in self.notes and 'error' not in item:
                     lines += ['', Policy.md_escape(self.notes[index])]
+                if item.get('runtimeParametersNotApplied'):
+                    lines += ['', '> Runtime parameters not applied (chart or summary, run by '
+                              'id): {}.'.format(', '.join(Policy.md_escape(column) for column in
+                                                          item['runtimeParametersNotApplied']))]
         return '\n'.join(lines)
 
     def save_to_file(self, file_path):

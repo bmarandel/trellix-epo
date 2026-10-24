@@ -125,15 +125,18 @@ def console_sexp(tree):
     '( where ( and ( olderThan A.B 2592000000  ) ( eq A.C "x" ) ) )'
     >>> console_sexp(squid_parse('(in A.B 1 2)')), console_sexp(['isBlank', 'A.B'])
     ('( in A.B 1  2  )', '( isBlank A.B )')
+    >>> console_sexp(squid_parse('(match_any A.B (ipsubnet (ipv4 "10.0.0.0") 8))'))
+    '( match_any A.B ( ipsubnet ( ipv4 "10.0.0.0" ) 8  ) )'
     """
     if not isinstance(tree, list):
         return squid_quote(tree) if isinstance(tree, SquidString) else tree
     if tree and tree[0] in LOGIC_OPERATORS:
         items = [tree[0]] + [console_sexp(item) for item in tree[1:]]
     else:
-        # Operator, column, then the values.
-        items = tree[:2] + [console_sexp(item) if isinstance(item, (list, SquidString))
-                            else item + ' ' for item in tree[2:]]
+        # Operator, column (or the first item of a function), then the values.
+        items = tree[:1] + [console_sexp(item) for item in tree[1:2]] + \
+            [console_sexp(item) if isinstance(item, (list, SquidString)) else item + ' '
+             for item in tree[2:]]
     return ' '.join(['('] + items + [')'])
 
 

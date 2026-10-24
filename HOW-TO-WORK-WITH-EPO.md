@@ -467,6 +467,45 @@ new.save_to_file('inactive_servers.xml')
 - New queries are displayed as a table; the chart parameters of a read
   query are kept (`query.summary`).
 
+### Conditions of the console criteria builder
+
+The criteria builder of the console (Query Builder, Tag Catalog, Policy
+Assignment Rules, Automatic Responses, report Runtime Parameters) only
+shows some SQUID conditions: the conditions on one property can be joined
+with "and" or "or" when they follow each other, the groups are always
+joined with "and". `trellix_epo.criteria` follows the rules of the server:
+`Criteria.from_squid()` refuses a condition the console would show
+differently (an "or" between two properties, a "not", a deeper nesting),
+and `to_xml()` / `from_xml()` give the XML the browser and the server
+exchange, with the values as the console types them.
+
+```python
+from trellix_epo import Criteria
+
+criteria = Criteria.from_squid(query.condition)    # ValueError if the builder can't show it
+for condition in criteria:
+    print(condition.key, condition.operator, condition.values)
+criteria.to_xml({'EPOComputerProperties.FreeDiskSpace': 'megabytes'})
+# <conditions><condition grouping="and">...<value>10-giga</value></condition></conditions>
+tag.criteria.to_xml()                              # a tag criteria, typed by its properties
+```
+
+- The server stores the SQUID condition, never this XML; the value of a
+  report Runtime Parameter is this XML.
+- The value texts are the ones of the server display types: `10-giga`,
+  `2-week`, and dates as `year:month:day:hour:minute` with the **month from
+  0** (`2026:9:24:14:30` is 24 October 2026) in the time zone of the server
+  (`tz=`): the time zone of the server's operating system, with its
+  daylight saving time (`ZoneInfo('Europe/Paris')`), visible in the dates
+  of the Web API (`+02:00`); not the personal time zone of a user.
+- A System Tree group is given by its id (`descendsFrom` /
+  `childOf EPOLeafNode.ParentID "9"`); the `id_path` the server writes for
+  the console is read back as the id (`"9_/My Organization/..."` fails in
+  SQUID).
+- 307 of the 312 conditions of the default queries of ePO 5.10 Update 7 fit
+  the builder; the other 5 are the unbalanced TIE conditions (their first
+  expression fits).
+
 ### Report definitions
 
 `ReportDefinitionList` reads the file of the console export (Queries &
@@ -505,8 +544,9 @@ new_reports.save_to_file('inactive_systems_report.xml')
   runs.
 - The page size and the Runtime Parameters (report filters, texts such as
   `queryChart:::EPOComputerProperties.OSType`: the column whose condition
-  the console asks at each run) are kept as read; `run_report()` doesn't
-  apply them and says so in its result.
+  the console asks at each run) are kept as read; `run_report()` applies
+  the ones given in `parameters` (below) and lists the others as not
+  applied.
 - The Web API can't run a report. `epo.queries.run_report(report)` runs
   each of its queries as the saved query of the same name and target on
   the server (by id: the rows of a table, the grouped rows of a chart, as
@@ -521,6 +561,31 @@ new_reports.save_to_file('inactive_systems_report.xml')
 
   A query the server doesn't have is not run (its item says so): import
   `report.queries()` in the console first.
+
+  Runtime Parameters: `parameters={column: criteria}`, the criteria as a
+  `Criteria`, a SQUID text `( where ... )`, a condition (`eq(...)`) or the
+  XML of the console criteria builder. As on the server, the criteria of a
+  column apply to each query whose target is the table of the column or a
+  related table of it (`core.listTables`). A query shown as a **table**
+  runs as the definition of the report with the criteria; a chart or a
+  summary table runs by id, unfiltered (the Web API ignores a condition
+  added to a saved query, and the library doesn't group rows), and its
+  item lists the parameter as not applied.
+
+  ```python
+  from zoneinfo import ZoneInfo
+  from trellix_epo.squid import eq
+
+  result = epo.queries.run_report(report, parameters={
+      'EPOComputerProperties.OSPlatform': eq('EPOComputerProperties.OSPlatform', 'Server'),
+      'EPOLeafNode.ParentID': '( where ( descendsFrom EPOLeafNode.ParentID "9" ) )'})
+  # A criteria XML: dates as typed in the console, in the time zone of the
+  # ePO server's operating system (not the personal time zone of the user)
+  xml = ('<conditions><condition grouping=""><prop-key>EPOLeafNode.LastUpdate</prop-key>'
+         '<op-key>olderThanAbsolute</op-key><value>2026:0:1:0:0</value></condition></conditions>')
+  epo.queries.run_report(report, parameters={'EPOLeafNode.LastUpdate': xml},
+                         tz=ZoneInfo('Europe/Paris'))
+  ```
 
 ## Server tasks
 

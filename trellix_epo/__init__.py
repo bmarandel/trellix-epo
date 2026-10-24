@@ -12,7 +12,7 @@ try:
 except PackageNotFoundError:
     __version__ = "0.0.0"
 
-__all__ = ["constants", "policies", "validators", "ta", "es", "sc", "sir", "edrf", "epo", "tags",
+__all__ = ["constants", "policies", "validators", "ta", "es", "sc", "sir", "edrf", "epo", "tags", "criteria",
            "tagcatalog", "epotags", "assignmentrules", "clienttasks", "epoclienttasks",
            "repository", "eporepository", "systemtree", "eposystemtree", "policycatalog", "epopolicies", "servertasks",
            "eposervertasks", "squid", "epoqueries", "querydefinitions", "reportdefinitions", "users",
@@ -74,6 +74,7 @@ from .policycatalog import (PolicyRef, Assignment, AppliedPolicy, policies_to_ma
 from .servertasks import (ServerTask, TaskLogEntry, TaskMessage, RunningTask,
                           server_tasks_to_markdown, task_log_to_markdown)
 from .squid import Query, SavedQuery, rows_to_markdown, saved_queries_to_markdown
+from .criteria import Criteria, CriteriaCondition
 from .querydefinitions import QueryDefinition, QueryDefinitionList, QueryURI
 from .reportdefinitions import (ReportDefinition, ReportDefinitionList, ReportElement, ReportGrid,
                                 ReportDatabase)

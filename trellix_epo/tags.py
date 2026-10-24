@@ -36,6 +36,8 @@ import re
 import xml.etree.ElementTree as et
 
 from . import tagcatalog as cat
+from .criteria import Criteria, criteria_groups, criteria_tree, ip_text as _ip, version_parts
+from .criteria import version2_number, version2_text  # noqa: F401  (re-exported)
 from .squid import SquidString, squid_parse, squid_quote  # noqa: F401  (re-exported)
 
 # Root tag group of ePO ("My Tags") and the group of the deployment tags,
@@ -61,12 +63,11 @@ _DURATION_OPS = ('newerThan', 'newerThanFull', 'olderThan')
 _DATE_OPS = ('newerThanAbsolute', 'olderThanAbsolute')
 _NO_VALUE_OPS = ('isBlank', 'not_isBlank', 'beforeNow')
 
-# Console version check: up to 4 numeric parts of 1 to 10 digits.
-_VERSION = re.compile(r'\d{1,10}(\.\d{1,10}){0,3}')
-
-
 # The SQUID text (squid_quote, squid_parse, SquidString) is in the squid
-# module, the reference of the SQUID queries (imported above).
+# module, the reference of the SQUID queries; the structure of a criteria
+# (what the console builder can show), the addresses and the versions are in
+# the criteria module, shared with the other criteria of the console
+# (imported above).
 
 
 # ------------------------------ Properties ------------------------------
@@ -153,29 +154,6 @@ class TagProperty():
 
 
 # ------------------------------ Value conversions ------------------------------
-def _ip(value, version):
-    """
-    Returns the SQUID form of an address: an IPv4 address as given (also in
-    an IPv6 property), an IPv6 address in the server form (8 groups,
-    upper case, no leading zero).
-
-    >>> _ip('fd00::5', 6), _ip('10.0.0.5', 6)
-    ('FD00:0:0:0:0:0:0:5', '10.0.0.5')
-    >>> _ip('fd00::5', 4)
-    Traceback (most recent call last):
-    ValueError: Invalid IPv4 address "fd00::5".
-    """
-    try:
-        address = ipaddress.ip_address(str(value).strip())
-    except ValueError:
-        address = None
-    if address is None or (version == 4 and address.version != 4):
-        raise ValueError('Invalid IPv{} address "{}".'.format(version, value))
-    if address.version == 4:
-        return str(address)
-    return ':'.join('{:X}'.format(int(part, 16)) for part in address.exploded.split(':'))
-
-
 def _ip_function(value, version):
     """
     Returns the SQUID address function of a value: "( ipv4 "x" )" or
@@ -318,50 +296,6 @@ def _timestamp(value):
                      .format(value))
 
 
-def _version_parts(value):
-    """
-    Returns the parts of a version checked as the console does: 1 to 4
-    numbers of 1 to 10 digits, each at most 2147483647.
-
-    >>> _version_parts('5.8.6.185')
-    [5, 8, 6, 185]
-    >>> _version_parts('5.x')
-    Traceback (most recent call last):
-    ValueError: Invalid version "5.x" (1 to 4 numbers separated by dots).
-    """
-    text = str(value).strip()
-    if not _VERSION.fullmatch(text) or any(int(part) > 2147483647 for part in text.split('.')):
-        raise ValueError('Invalid version "{}" (1 to 4 numbers separated by dots).'.format(value))
-    return [int(part) for part in text.split('.')]
-
-
-def version2_number(value):
-    """
-    Returns the number ePO stores for a "Product Version (Fast)" property:
-    major, then minor on 3 digits, revision on 6 digits, build on 6 digits.
-
-    >>> version2_number('10.7.20.14066'), version2_number('5.8')
-    ('10007000020014066', '5008000000000000')
-    """
-    parts = (_version_parts(value) + [0, 0, 0])[:4]
-    if parts[1] > 999 or parts[2] > 999999 or parts[3] > 999999:
-        raise ValueError('Version "{}" too large for a "Product Version (Fast)" property '
-                         '(minor 999, revision and build 999999).'.format(value))
-    return str(parts[0] * 10 ** 15 + parts[1] * 10 ** 12 + parts[2] * 10 ** 6 + parts[3])
-
-
-def version2_text(number):
-    """
-    Returns the version of a "Product Version (Fast)" number.
-
-    >>> version2_text('10007000020014066')
-    '10.7.20.14066'
-    """
-    number = int(number)
-    return '{}.{}.{}.{}'.format(number // 10 ** 15, number // 10 ** 12 % 1000,
-                                number // 10 ** 6 % 1000000, number % 1000000)
-
-
 # ------------------------------ Conditions ------------------------------
 class TagCondition():
     """
@@ -471,7 +405,7 @@ class TagCondition():
             start, end = value
             return '( timestamp {} ) ( timestamp {} )'.format(_timestamp(start), _timestamp(end))
         if kind == cat.VERSION:
-            _version_parts(value)
+            version_parts(value)
             return squid_quote(str(value).strip())
         if kind == cat.VERSION2:
             return squid_quote(version2_number(value))
@@ -754,20 +688,29 @@ class TagCriteria():
     def to_squid(self):
         """
         Returns the criteria as the SQUID expression ePO stores, or '' when
-        there is no condition (a manual tag).
+        there is no condition (a manual tag): the groups of the console
+        builder (criteria.criteria_tree()), one per property.
         """
         if not self.conditions:
             return ''
-        parts = []
-        for key, conditions in self.__groups():
-            if len(conditions) == 1:
-                parts.append(conditions[0].to_squid())
-            else:
-                parts.append('( {} {} )'.format(self.groupings.get(key, 'and'),
-                                                ' '.join(c.to_squid() for c in conditions)))
-        if len(parts) == 1:
-            return '( where {} )'.format(parts[0])
-        return '( where ( and {} ) )'.format(' '.join(parts))
+        return _spaced(criteria_tree([(self.groupings.get(key, 'and'),
+                                       [condition.to_squid() for condition in conditions])
+                                      for key, conditions in self.__groups()]))
+
+    def to_xml(self, tz=datetime.timezone.utc):
+        """
+        Returns the criteria as the XML the console criteria builder shows
+        (criteria.Criteria.to_xml(): the values as the texts of the display
+        types, e.g. "10-giga"); tz is the time zone of the server, for the
+        dates.
+
+        >>> print(TagCriteria().add('Free Disk Space', 'gt', '10 GB').to_xml())
+        ... # doctest: +NORMALIZE_WHITESPACE
+        <conditions><condition grouping=""><prop-key>EPOComputerProperties.FreeDiskSpace</prop-key><op-key>gt</op-key><value>10-giga</value></condition></conditions>
+        """
+        return Criteria.from_squid(self.to_squid()).to_xml(
+            {condition.prop.key: cat.COLUMN_TYPES[condition.prop.kind]
+             for condition in self.conditions}, tz)
 
     @classmethod
     def from_squid(cls, text):
@@ -787,24 +730,25 @@ class TagCriteria():
         """
         if not text or not text.strip():
             return None
-        tree = squid_parse(text)
-        if not (isinstance(tree, list) and len(tree) == 2 and tree[0] == 'where'):
-            raise ValueError('A tag criteria must be "( where ... )": {}'.format(text))
         criteria = cls()
-        node = tree[1]
-        children = node[1:] if node and node[0] == 'and' else [node]
-        for child in children:
-            if child[0] in ('and', 'or'):
-                keys = {grand_child[1] for grand_child in child[1:]}
-                if len(keys) != 1 or any(g[0] in ('and', 'or') for g in child[1:]):
-                    raise ValueError('Criteria not supported by the console builder: {}'
-                                     .format(text))
-                for grand_child in child[1:]:
-                    criteria.conditions.append(TagCondition.from_parsed(grand_child))
-                criteria.groupings[keys.pop()] = child[0]
-            else:
-                criteria.conditions.append(TagCondition.from_parsed(child))
+        for grouping, conditions in criteria_groups(text):
+            criteria.conditions += [TagCondition.from_parsed(item) for item in conditions]
+            if len(conditions) > 1:
+                criteria.groupings[conditions[0][1]] = grouping
         return criteria
+
+
+def _spaced(tree):
+    """
+    Returns a SQUID tree as text with one space inside the parentheses, the
+    conditions given as their SQUID text (the form TagCriteria writes).
+
+    >>> _spaced(['where', ['and', '( eq A.B 1 )', '( eq A.C 2 )']])
+    '( where ( and ( eq A.B 1 ) ( eq A.C 2 ) ) )'
+    """
+    if isinstance(tree, list):
+        return '( {} )'.format(' '.join(_spaced(item) for item in tree))
+    return tree
 
 
 # ------------------------------ Tags ------------------------------

@@ -15,6 +15,8 @@ criteriaBuilderCard.do and loadDisplayType.do on the lab):
   extensions installed on the server (this list is the one of the lab).
 - KINDS: for each kind, the operators of the console and the value it takes.
 - OPERATORS: the console label of each operator.
+- COLUMN_TYPES: the SQUID column type of each kind (the value texts of the
+  criteria builder XML, see the criteria module).
 - ENUM_VALUES, LANGUAGES, MANAGEMENT_TYPES: the values of the drop-down lists.
 
 The Computer Properties, the kinds and the values of the drop-down lists are
@@ -50,6 +52,14 @@ KINDS = {
                               'olderThanAbsolute', 'between', 'beforeNow') + _BLANK},
     VERSION2: {'operators': ('version2_eq', 'version2_neq', 'version2_ge', 'version2_lt') + _BLANK},
     VERSION: {'operators': ('version_eq', 'version_neq', 'version_ge', 'version_lt') + _BLANK},
+}
+
+# SQUID column type of each kind (the column types of the server operators,
+# criteria.OPERATOR_DISPLAY_TYPES), for the XML of the criteria builder.
+COLUMN_TYPES = {
+    ENUM: 'enum', TEXT: 'string', INTEGER: 'int', LOOKUP: 'string_lookup',
+    STRING_ENUM: 'string_enum', MEGABYTES: 'megabytes', BYTES: 'bytes', IPV4: 'ipv4',
+    IPV6: 'ipv6', TIMESTAMP: 'timestamp', VERSION2: 'productVersion2', VERSION: 'productVersion',
 }
 
 # Console label of each operator (the same key may have the same label in

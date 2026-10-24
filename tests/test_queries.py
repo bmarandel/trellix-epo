@@ -8,6 +8,7 @@ query_inactive_agents_verbose.txt the run of the saved query 41 "Inactive
 Agents" (JSON and :output=verbose), query_databases.json core.listDatabases.
 """
 
+import datetime
 import doctest
 import json
 import urllib.parse
@@ -220,6 +221,78 @@ def test_run_report_runtime_parameters_not_applied():
     assert result.to_dict()['runtimeParametersNotApplied'] == ['EPOComputerProperties.OSType']
     assert 'Runtime parameters of the report, not applied: EPOComputerProperties.OSType.' in \
         result.to_markdown()
+
+
+def test_run_report_runtime_parameters():
+    # ePO Summary Report with a parameter on EPOComputerProperties.OSPlatform:
+    # a related table of EPOLeafNode (core.listTables), not of EPOEvents.
+    from trellix_epo import ReportDefinitionList
+    report = ReportDefinitionList(
+        (FIXTURES / 'reports_epo_summary.xml').read_bytes()).reports[0]
+    tables = (FIXTURES / 'query_tables.json').read_text(encoding='utf-8')
+    epo = FakeServer(ok(SAVED), ok(tables), ok('[]'), ok('[]'), ok('[]'),
+                     ok(INACTIVE), ok(INACTIVE), ok(VERBOSE))
+    result = epo.queries.run_report(report, parameters={
+        'EPOComputerProperties.OSPlatform': eq('EPOComputerProperties.OSPlatform', 'Server')})
+    commands = [command for command, _ in epo.requests]
+    assert commands == ['core.listQueries', 'core.listTables'] + ['core.executeQuery'] * 6
+    # The EPOEvents charts run by id, untouched; the Boolean Pie Chart by id,
+    # the parameter listed as not applied.
+    assert epo.requests[2][1]['queryId'] == '19' and epo.requests[4][1]['queryId'] == '45'
+    items = result.elements
+    assert 'runtimeParametersNotApplied' not in items[1]
+    assert items[4]['runtimeParametersNotApplied'] == ['EPOComputerProperties.OSPlatform']
+    # The table: the definition of the report, its condition and the parameter.
+    params = epo.requests[5][1]
+    assert 'queryId' not in params and params['target'] == 'EPOLeafNode'
+    assert params['where'].startswith('(and (') and \
+        params['where'].endswith('(eq EPOComputerProperties.OSPlatform "Server"))')
+    assert items[-1]['runtimeParameters'] == {
+        'EPOComputerProperties.OSPlatform': '( where ( eq EPOComputerProperties.OSPlatform '
+                                            '"Server" ) )'}
+    assert items[-1]['queryId'] == 41 and len(items[-1]['rows']) == 2
+    data = result.to_dict()
+    assert data['runtimeParameters'] == items[-1]['runtimeParameters']
+    assert 'runtimeParametersNotApplied' not in data
+    text = result.to_markdown()
+    assert 'Runtime parameter EPOComputerProperties.OSPlatform: `( where ( eq ' in text
+    assert '> Runtime parameters not applied (chart or summary, run by id): ' \
+        'EPOComputerProperties.OSPlatform.' in text
+    assert '| System Name |' in text
+
+
+def test_run_report_runtime_parameter_forms():
+    from trellix_epo import Criteria, QueryDefinition, ReportDefinition, ReportElement
+    tables = (FIXTURES / 'query_tables.json').read_text(encoding='utf-8')
+    table = QueryDefinition('Claude - Not saved', 'EPOLeafNode', ['NodeName'])
+    report = ReportDefinition('R', elements=[ReportElement.query_table(table)],
+                              filters=['queryTable:::EPOLeafNode.LastUpdate',
+                                       'queryTable:::EPOLeafNode.NodeName'])
+    # The XML of the criteria builder, typed by the column types of the
+    # server (timestamp: a date in the time zone of the server); a query not
+    # saved on the server runs too: the report has its definition.
+    xml = ('<conditions><condition grouping=""><prop-key>EPOLeafNode.LastUpdate</prop-key>'
+           '<op-key>olderThanAbsolute</op-key><value>2026:0:1:0:0</value></condition>'
+           '</conditions>')
+    epo = FakeServer(ok(SAVED), ok(tables), ok('[]'))
+    result = epo.queries.run_report(report, labels=False, parameters={
+        'EPOLeafNode.LastUpdate': xml},
+        tz=datetime.timezone(datetime.timedelta(hours=1)))
+    assert epo.requests[2][1]['where'] == '(olderThanAbsolute EPOLeafNode.LastUpdate 1767222000000)'
+    assert result.elements[0]['rows'] == [] and 'error' not in result.elements[0]
+    assert result.runtime_parameters == ['EPOLeafNode.NodeName']
+    # A Criteria object, a SQUID text; refused: another column, a criteria
+    # the console builder can't show.
+    criteria = Criteria().add('EPOLeafNode.NodeName', 'startsWith', [module.SquidString("W")])
+    epo = FakeServer(ok(SAVED), ok(tables), ok('[]'))
+    epo.queries.run_report(report, labels=False, parameters={'EPOLeafNode.NodeName': criteria})
+    assert epo.requests[2][1]['where'] == '(startsWith EPOLeafNode.NodeName "W")'
+    with pytest.raises(ValueError, match='condition on EPOLeafNode.NodeName'):
+        FakeServer(ok(SAVED), ok(tables)).queries.run_report(report, parameters={
+            'EPOLeafNode.LastUpdate': '( where ( eq EPOLeafNode.NodeName "W" ) )'})
+    with pytest.raises(ValueError, match='not supported by the console builder'):
+        FakeServer(ok(SAVED), ok(tables)).queries.run_report(report, parameters={
+            'EPOLeafNode.NodeName': '( where ( not ( eq EPOLeafNode.NodeName "W" ) ) )'})
 
 
 def test_run_report_queries_not_run():
