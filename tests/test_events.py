@@ -230,7 +230,8 @@ def test_threat_event_details():
     assert event.ens.attack_vector_type_label == 'Local System'
     assert event.ens.target_modify_time.year == 2025 and event.ens.source_process_signed is True
     assert repr(event.ens) == \
-        '<ENSEventDetails Threat Prevention: IDS_AP_RULE_PREVENT_LAUNCHING_PROGRAMFILES>'
+        '<ENSEventDetails Threat Prevention: Internet Explorer launching files from the ' \
+        'Downloaded Program Files folder>'
     atp_rows = [{'JTIClientEventInfoView.Reputation': '15', 'JTIClientEventInfoView.RuleID': 154,
                  'JTIClientEventInfoView.SecurityPosture': 'High',
                  'JTIClientEventInfoView.RPSensitivityLevel': '1',
@@ -276,3 +277,47 @@ def test_solidcore_events():
     text = solidcore_events_to_markdown(events)
     assert '| System Name | Event Display Name | Event File Name | Process Name | User Name |' in text
     assert '| Execution Denied | /usr/bin/x | bash | root | Local allow list' in text
+
+
+def test_ens_descriptions():
+    # Descriptions of the lab (EPExtendedEvent.NaturalLangDescription), as the
+    # console formatter of ENS 26.8 shows them.
+    from trellix_epo.events import ens_description, ENSEventDetails
+    from trellix_epo.es import eventtexts
+    assert eventtexts.ENS_VERSION == '26.8.0.19750'
+    assert len(eventtexts.TEMPLATES) == 196 and len(eventtexts.TEXTS) == 296
+    stored = ('IDS_NATURAL_LANG_DESC_DETECTION_APSP_5|TargetPath=C:\\Users\\Demo\\Downloads|'
+              'TargetName=WinSCP-6.3.6-Setup.exe|AnalyzerRuleName=IDS_AP_RULE_PREVENT_LAUNCHING_'
+              'PROGRAMFILES|SourceFilePath=C:\\Program Files (x86)\\Microsoft\\Edge\\Application|'
+              'SourceProcessName=msedge.exe|SourceUserName=PC01\\Demo')
+    text = ens_description(stored)
+    assert text.startswith('T1562.001 PC01\\Demo ran C:\\Program Files (x86)\\Microsoft\\Edge\\'
+                           'Application\\msedge.exe, which accessed the file C:\\Users\\Demo\\'
+                           'Downloads\\WinSCP-6.3.6-Setup.exe, violating the rule "Internet '
+                           'Explorer launching files from the Downloaded Program Files folder".')
+    assert '%' not in text
+    # %%ThreatType%%, %%TaskName%% (the task name, then the name itself as
+    # the console resources return a key they don't have), %TargetReputation%.
+    assert ens_description('IDS_NATURAL_LANG_ODS_DETECTION_DELETED|TargetUserName=PC01\\Demo|'
+                           'TaskName=IDS_ODS_TASK_NAME_RIGHT_CLICK|ThreatType=trojan|'
+                           'ThreatName=Exploit-X|TargetPath=Z:\\T|TargetName=a.tif') == (
+        'T1204.002 PC01\\Demo ran the "Right-click Scan" on-demand scan, which detected the '
+        'Trojan named Exploit-X while scanning Z:\\T\\a.tif. The file was deleted.')
+    assert '(Known Malicious)' in ens_description(
+        'IDS_NATURAL_LANG_DESC_ATP_ALERT_REPAIR|TargetPath=C:\\W|TargetName=reg.exe|'
+        'TargetType=IDS_FILE|TargetReputation=IDS_KNOWN_MAL')
+    # The alias of the formatter, a template shown without its values.
+    assert ens_description('IDS_NATURAL_LANG_PROC_SCAN_ODS_DETECTION_NRP_KP|ThreatName=X') == \
+        ens_description('IDS_NATURAL_LANG_PROC_SCAN_ODS_DETECTION_NRP|ThreatName=X')
+    assert ens_description('IDS_NATURAL_LANG_DESC_DETECTION_BOP_5|SourceProcessName=x') == \
+        eventtexts.TEMPLATES['IDS_NATURAL_LANG_DESC_DETECTION_BOP_5']
+    # Plain texts (Linux clients) and unknown templates: as stored.
+    linux = 'User [root] ran [/usr/bin/dpkg], which accessed [/usr/lib/x], violating the rule [T1]'
+    assert ens_description(linux) == linux and ens_description('IDS_UNKNOWN_X|A=b') == \
+        'IDS_UNKNOWN_X|A=b'
+    details = ENSEventDetails(natural_description=stored,
+                              analyzer_rule_name='IDS_AP_RULE_PROTECT_ENS_LOG_FOLDER')
+    assert details.value('natural_description') == text
+    assert details.analyzer_rule_name_label == 'Protect Endpoint Security logs folder'
+    assert ENSEventDetails(analyzer_rule_name='My rule').analyzer_rule_name_label == 'My rule'
+    assert ThreatEvent(threat_type='trojan').threat_type_label == 'Trojan'

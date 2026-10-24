@@ -418,8 +418,13 @@ print(solidcore_events_to_markdown(sc))
 
 - A client event gives its Error Code label (`event.error_label`, the 101
   codes of the agent, ENS and the license extensions).
-- The ENS analyzer rule name and description are resource keys of the ENS
-  extension, given as the server stores them.
+- The ENS analyzer rule name and description are stored as keys of the ENS
+  extension (`IDS_NATURAL_LANG_DESC_...|TargetPath=...`): `event.ens
+  .natural_description_label` and `analyzer_rule_name_label` give them as
+  the console shows them (`T1562.001 PC01\Demo ran ... violating the rule
+  "Protect Endpoint Security logs folder"...`), with the texts of ENS
+  26.8 (`trellix_epo.es.eventtexts`); the plain descriptions of the Linux
+  clients are kept as they are.
 
 ## Queries
 

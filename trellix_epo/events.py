@@ -36,6 +36,7 @@ column EPOEventFilterDesc.Name gives them in the language of the user).
 
 import datetime
 
+from .es import eventtexts as ens_texts
 from .es.atp.rules import RULES as ATP_RULES
 from .policies import Policy
 from .tie import TRUST_LEVELS
@@ -352,6 +353,19 @@ YES_NO = {
     'Y': 'Yes', 'N': 'No',
 }
 
+# Threat Type of the threat events (EPOEvents.ThreatType).
+THREAT_TYPES = {
+    'app': 'Potentially Unwanted Program', 'joke': 'Joke', 'test': 'Test', 'virus': 'Virus',
+    'trojan': 'Trojan', 'app_adware': 'Adware', 'app_dialer': 'Dialer', 'app_spyware': 'Spyware',
+    'app_keylogger': 'Key Logger', 'app_pwcracker': 'Password Cracker',
+    'app_remoteadmin': 'Remote Administration Tool', 'detection.type.na': 'Not Applicable',
+    'IDS_ALERT_DET_TYP_NOT': 'Not specified', 'IDS_ALERT_DET_TYP_STE': 'Stealth',
+    'IDS_THREAT_TYPE_VALUE_AP': 'Access Protection', 'IDS_THREAT_TYPE_VALUE_SP': 'Self Protection',
+    'IDS_THREAT_TYPE_VALUE_BOP': 'Exploit Prevention',
+    'IDS_THREAT_TYPE_VALUE_NIPS': 'Network Intrusion Prevention System ',
+    'IDS_THREAT_TYPE_VALUE_DACAP': 'Dynamic Application Containment',
+}
+
 # Name of the ATP rules by id (the Rule ID of an ATP event, 0 for no rule).
 ATP_RULE_NAMES = {rule[0]: rule[-1] for rule in ATP_RULES}
 
@@ -631,6 +645,16 @@ class ThreatEvent(_Row):
         """
         return EVENT_CATEGORIES.get(self.category, self.category)
 
+    @property
+    def threat_type_label(self):
+        """
+        The Threat Type as the console shows it.
+
+        >>> ThreatEvent(threat_type='IDS_THREAT_TYPE_VALUE_BOP').threat_type_label
+        'Exploit Prevention'
+        """
+        return THREAT_TYPES.get(self.threat_type, self.threat_type)
+
 
 def threat_events_to_markdown(events, title='Threat Events',
                               columns=('generated', 'target_host', 'product', 'event_id',
@@ -722,15 +746,116 @@ def client_events_to_markdown(events, title='Client Events',
     return _table(events, columns, title)
 
 
+# ------------------------------ ENS descriptions ------------------------------
+def _ens_text(key):
+    """
+    Returns the console text of a key of the ENS extension (es.eventtexts),
+    or the key when the extension has no text for it (as the console
+    resources do).
+
+    >>> _ens_text('IDS_AP_RULE_PREVENT_LAUNCHING_PROGRAMFILES')
+    'Internet Explorer launching files from the Downloaded Program Files folder'
+    """
+    return ens_texts.TEXTS.get(key, ens_texts.TEMPLATES.get(key, key))
+
+
+def _ens_timestamp(value):
+    """
+    Returns a ThreatTimestamp of a description (UTC, yyyy-MM-ddTHH:mm:ss) as
+    "YYYY-MM-DD HH:MM:SS UTC", or the value when it is not a date.
+
+    >>> _ens_timestamp('2026-10-24T08:15:00'), _ens_timestamp('soon')
+    ('2026-10-24 08:15:00 UTC', 'soon')
+    """
+    try:
+        date = datetime.datetime.strptime(value.strip(), '%Y-%m-%dT%H:%M:%S')
+    except ValueError:
+        return value
+    return date.strftime('%Y-%m-%d %H:%M:%S UTC')
+
+
+def ens_description(value):
+    """
+    Returns an ENS event description (EPExtendedEvent.NaturalLangDescription,
+    "<template key>|Name=value|...") as the console shows it, following the
+    formatter of the ENS extension (DescriptiveAttackDataDA): the template
+    text, each %Name% replaced by its value (%%Name%% by the label of the
+    value: action, threat type, category, severity, access requested), then
+    each remaining %KEY% replaced by the text of that key (e.g. the analyzer
+    rule name), or by KEY itself when it has no text (the console resources
+    return the key: "%%TaskName%%" gives the task name). A description whose
+    template the extension doesn't know (e.g. the plain texts of the Linux
+    clients) is returned as stored.
+
+    >>> text = ens_description('IDS_NATURAL_LANG_DESC_DETECTION_APSP_5|TargetPath=/tmp|'
+    ...     'TargetName=x|AnalyzerRuleName=IDS_AP_RULE_PREVENT_LAUNCHING_PROGRAMFILES|'
+    ...     'SourceFilePath=/opt|SourceProcessName=edge|SourceUserName=Demo')
+    >>> print(text[:60])
+    T1562.001 Demo ran /opt\\edge, which accessed the file /tmp\\x
+    >>> print(text[62:143])
+    violating the rule "Internet Explorer launching files from the Downloaded Program
+    >>> ens_description('Custom text'), ens_description(None)
+    ('Custom text', None)
+    """
+    if not value:
+        return value
+    parts = value.strip().split('|')
+    key = ens_texts.ALIASES.get(parts[0], parts[0])
+    if key not in ens_texts.TEMPLATES:
+        return value
+    text = ens_texts.TEMPLATES[key]
+    if parts[0] in ens_texts.NO_VALUES:
+        return text
+    labels = {'ThreatActionTaken': ACTIONS, 'ThreatType': THREAT_TYPES,
+              'ThreatCategory': EVENT_CATEGORIES}
+    for part in parts[1:]:
+        if '=' not in part:
+            continue
+        # As the console: the value stops at the next "=".
+        name, item = part.split('=')[0], part.split('=')[1]
+        if name in labels:
+            text = text.replace('%%{}%%'.format(name), labels[name].get(item, item))
+        elif name == 'ThreatSeverity':
+            label = THREAT_SEVERITIES.get(int(item)) if item.strip().isdigit() else None
+            text = text.replace('%%ThreatSeverity%%', label or item)
+        elif name == 'AccessRequested':
+            text = text.replace('%%AccessRequested%%', ', '.join(
+                _ens_text(access) for access in item.strip().split('*')))
+        elif name == 'ThreatTimestamp':
+            text = text.replace('%ThreatTimestamp%', _ens_timestamp(item))
+        elif name == 'TaskName':
+            task = item.strip()
+            text = text.replace('%TaskName%', _ens_text('technologytype.oas')
+                                if task == 'IDS_OAS_TASK_NAME' else _ens_text(task))
+        elif name in ('TargetReputation', 'TargetType'):
+            text = text.replace('%{}%'.format(name), _ens_text(item.strip()))
+        else:
+            text = text.replace('%{}%'.format(name), item)
+    # The remaining %KEY% (the values of %%Name%%): their texts.
+    tokens, start = [], 0
+    while True:
+        first = text.find('%', start)
+        second = text.find('%', first + 1) if first >= 0 else -1
+        if first < 0 or second < 0:
+            break
+        tokens.append(text[first + 1:second])
+        start = second + 1
+    for token in tokens:
+        if token.strip():
+            text = text.replace('%{}%'.format(token), _ens_text(token))
+    return text
+
+
 class ENSEventDetails(_Row):
     """
     The ENS details of a threat event (EPExtendedEvent, joined to EPOEvents
     by the event id: query EPOEvents with EPExtendedEvent columns): module,
     analyzer rule, source and target process, file, device, URL, actions.
-    The analyzer rule name and the description are resource keys of the
+    The analyzer rule name and the description are stored as keys of the
     ENS extension (the description a template with its values:
-    "IDS_NATURAL_LANG_DESC_...|TargetPath=...|..."), given as the server
-    stores them.
+    "IDS_NATURAL_LANG_DESC_...|TargetPath=...|..."): analyzer_rule_name_label
+    and natural_description_label give them as the console shows them (the
+    texts of es.eventtexts).
 
     >>> ENSEventDetails(module='IDS_BLADE_NAME_SPB', attack_vector_type=5).value('module')
     'Threat Prevention'
@@ -839,7 +964,28 @@ class ENSEventDetails(_Row):
         Shows the module and the analyzer rule.
         """
         return '<ENSEventDetails {}{}>'.format(
-            self.module_label, ': ' + self.analyzer_rule_name if self.analyzer_rule_name else '')
+            self.module_label,
+            ': ' + self.analyzer_rule_name_label if self.analyzer_rule_name else '')
+
+    @property
+    def analyzer_rule_name_label(self):
+        """
+        The Analyzer Rule Name as the console shows it (the text of a key of
+        the ENS extension, else as stored).
+
+        >>> ENSEventDetails(analyzer_rule_name='IDS_AP_RULE_PREVENT_LAUNCHING_PROGRAMFILES'
+        ...                 ).analyzer_rule_name_label[:17]
+        'Internet Explorer'
+        """
+        name = self.analyzer_rule_name
+        return _ens_text(name.strip()) if name and name.strip().startswith('IDS_') else name
+
+    @property
+    def natural_description_label(self):
+        """
+        The Description as the console shows it (see ens_description()).
+        """
+        return ens_description(self.natural_description)
 
     @property
     def module_label(self):
