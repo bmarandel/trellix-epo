@@ -184,6 +184,45 @@ Python 3.8 or later.
 
 ## History
 
+### 2.3.0 - 2026-12-02
+
+- ENS 26.11, Exploit Prevention: Expert Rules for Linux and macOS
+  (`signatures_add(os='Linux'|'macOS')`, `signatures_get()['os']`, OS filter
+  and column), Trellix-defined macOS signatures (section `EXPMacRule`) and
+  the "Mac File - Process" exclusion (`EPExclusion.mac()`).
+- ENS 26.11 events: the event texts of Platform 26.11.0.21491 and the new
+  Detection Message column (`ENSEventDetails.detection_message`,
+  `detection_message_label`).
+- Tags: Markdown report of the Tag Catalog (`TagList.to_markdown()`,
+  `save_markdown()`, `TagList(tags=epo.tags.list())`) with the criteria as
+  the console builder shows them.
+- Permission sets: `PermissionSetList.save_markdown()` and the users of
+  each set in the report (`users=`).
+- Exploit Prevention: `signatures_list()` documented as terminal text,
+  with `header=True`.
+- README: the Markdown reports of every domain; documentation of the
+  products in a fixed order, Trellix Agent, ENS Threat Prevention and
+  Exploit Prevention sections, Exploit Prevention example.
+
+**Changed**
+- Exploit Prevention ID ranges as the console: Windows Expert Rules
+  20000-29999 (was 20000 and up), Linux 60000-69999, macOS 90000-99999;
+  Markdown headings without "(Windows & Linux only)" (the console shows no
+  platform when the three are licensed), OS label "Mac".
+- `PermissionSetList.to_markdown()` is a document as the policy reports
+  (properties, contents, numbered sections, document control): the summary
+  rows are numbered.
+
+**Fixed**
+- Exploit Prevention: the down-level `bopExclItems` line lists every
+  process of an Illegal API Use exclusion (only the first was written); an
+  exclusion section without exclusions is removed as the console does (it
+  was written with ExclusionCount 0).
+- Firewall rules: view only items can't be moved or removed nor anything
+  placed above them; ICMP message types limited to the console lists; the
+  Markdown addresses use the console labels (it crashed on "Any local IP
+  address").
+
 ### 2.2.0 - 2026-10-24
 
 **Added**
