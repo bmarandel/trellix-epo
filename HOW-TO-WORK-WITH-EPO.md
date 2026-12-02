@@ -77,7 +77,7 @@ The ePO Web API spreads the tags over many commands (`system.findTag`,
 tag. `epo.tags` gives one method per task, by tag and group names:
 
 ```python
-from trellix_epo import EPOClient, Tag, TagCriteria
+from trellix_epo import EPOClient, Tag, TagCriteria, TagList
 
 epo = EPOClient.from_environment()
 
@@ -104,6 +104,10 @@ epo.tags.run_criteria('Old servers')    # number of systems affected
 
 for tag in epo.tags.list():             # name, notes, criteria, group path, type...
     print(tag.name, tag.group, tag.tag_type, tag.criteria)
+
+# Markdown report of the Tag Catalog: summary table, then each tag with its
+# notes, group, evaluation and criteria as the console builder shows them
+TagList(tags=epo.tags.list()).save_markdown('tags.md', author='IT Security')
 ```
 
 - **Criteria**: prefer the properties of the "Computer Properties" category
@@ -127,6 +131,13 @@ for tag in epo.tags.list():             # name, notes, criteria, group path, typ
   answers "true" even when it ignored the tag. A tag can't be renamed (ePO
   has no command for it). `run_criteria(name, reset=True)` also removes the
   manual additions and exclusions.
+- **Markdown report** (`TagList.to_markdown()` / `save_markdown()`): the
+  tags in the Tag Catalog order (group, then name) with the labels of the
+  console ("Evaluate each system against the tag's criteria", "No criteria
+  are selected..." for a manual tag), the criteria as a Property / Join /
+  Comparison / Value table plus their SQUID text, the number of systems and
+  who changed the tag when read from the server. A `TagList` read from a
+  `system.exportTag` file works without a server (group name only).
 
 ## Policy Assignment Rules
 
@@ -340,7 +351,11 @@ sets = epo.permission_sets.export()
 helpdesk = sets.get('Global Reviewer').copy('Helpdesk')
 helpdesk.remove_role('role:softman.viewOnly')
 epo.permission_sets.import_sets([helpdesk])                # checked in a new export
-print(sets.to_markdown())                                  # rights as in the console
+print(helpdesk.to_markdown())                               # rights as in the console
+# Report of every set (document with contents and document control), with
+# the users of each set and the administrators
+sets.save_markdown('permission_sets.md', author='IT Security',
+                   users=epo.users.list(with_permission_sets=True))
 ```
 
 - A role is kept as its URI (`role:<product>.<category>.<right>`; the System

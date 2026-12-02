@@ -685,6 +685,34 @@ class TagCriteria():
             raise ValueError('Grouping must be "and" or "or".')
         self.groupings[TagProperty.get(prop).key] = grouping
 
+    def md_rows(self):
+        """
+        Returns the conditions as the rows of a Markdown table, as the console
+        criteria builder shows them: [property, join, comparison, value], the
+        join ("and" / "or") from the second condition of a property. A label
+        that several properties have (e.g. "Product Version") is given with
+        its category of the Properties Catalog ("Agent Properties: Product
+        Version").
+
+        >>> criteria = TagCriteria().add('OS Platform', 'eq', 'Server').add(
+        ...     'OS Platform', 'eq', 'Workstation').add('Is Laptop', 'eq', 'No')
+        >>> criteria.set_grouping('OS Platform', 'or')
+        >>> criteria.md_rows()   # doctest: +NORMALIZE_WHITESPACE
+        [['OS Platform', '', 'Equals', 'Server'], ['OS Platform', 'or', 'Equals', 'Workstation'],
+         ['Is Laptop', '', 'Equals', 'No']]
+        """
+        labels = [entry[1] for entry in cat.PROPERTIES]
+        rows = []
+        for key, conditions in self.__groups():
+            for index, condition in enumerate(conditions):
+                prop = condition.prop
+                rows.append([prop.label if labels.count(prop.label) < 2 or not prop.category
+                             else '{}: {}'.format(prop.category, prop.label),
+                             self.groupings.get(key, 'and') if index else '',
+                             cat.OPERATORS.get(condition.operator, condition.operator),
+                             condition.display_value()])
+        return rows
+
     def to_squid(self):
         """
         Returns the criteria as the SQUID expression ePO stores, or '' when
@@ -854,6 +882,83 @@ class Tag():
         return tag
 
 
+    # ------------------------------ Markdown ------------------------------
+    def md_type(self):
+        """
+        Returns the kind of tag: "Manual" (no criteria), "Criteria" (run by
+        the "Run Tag Criteria" action) or "Criteria, on each agent-server
+        communication".
+
+        >>> Tag('OFF').md_type()
+        'Manual'
+        >>> Tag('A', criteria=[('Is Laptop', 'eq', 'No')], evaluate_on_asci=True).md_type()
+        'Criteria, on each agent-server communication'
+        """
+        if not self.criteria:
+            return 'Manual'
+        return 'Criteria, on each agent-server communication' if self.evaluate_on_asci \
+            else 'Criteria'
+
+    def md_group(self):
+        """
+        Returns the tag group path from the root, e.g. "My Tags/Policy
+        Management".
+        """
+        return '/'.join([ROOT_GROUP] + ([self.group] if self.group else []))
+
+    def md_properties(self):
+        """
+        Returns the [label, value] rows of the tag, with the labels of the
+        console Tag Details page; the values read from the server (systems,
+        created by, modified on) only when known.
+        """
+        rows = [['Name', self.name], ['Notes', self.notes or 'None'],
+                ['Tag group', self.md_group()]]
+        if self.criteria:
+            rows.append(["Evaluate each system against the tag's criteria",
+                         'On each agent-server communication' if self.evaluate_on_asci else
+                         'Only when an immediate or scheduled "Run Tag Criteria" action is taken'])
+        if self.assigned_systems is not None:
+            rows.append(['Systems with tag', str(self.assigned_systems)])
+        if self.created_by:
+            rows.append(['Created by', self.created_by])
+        if self.modified_on:
+            rows.append(['Edited on', str(self.modified_on)[:16].replace('T', ' ')])
+        return rows
+
+    def md_section(self):
+        """
+        Returns the Markdown body of the tag: its properties, then its
+        criteria as the console builder shows them (or the console text of a
+        manual tag) and their SQUID text.
+
+        >>> print(Tag('OFF', 'Manual tag.').md_section())
+        | Property | Value |
+        |---|---|
+        | Name | OFF |
+        | Notes | Manual tag. |
+        | Tag group | My Tags |
+        <BLANKLINE>
+        **Tag criteria:** No criteria are selected. This tag will be only applied manually.
+        <BLANKLINE>
+        """
+        from .policies import Policy
+        text = Policy.md_table(['Property', 'Value'], self.md_properties())
+        if not self.criteria:
+            return text + ('\n**Tag criteria:** No criteria are selected. This tag will be only '
+                           'applied manually.\n')
+        if isinstance(self.criteria, RawCriteria):
+            text += ('\n**Tag criteria:** not shown by the console criteria builder (made by '
+                     'another tool), SQUID text:\n')
+        else:
+            text += ('\n**Tag criteria:** the conditions on different properties are all '
+                     'required.\n\n')
+            text += Policy.md_table(['Property', 'Join', 'Comparison', 'Value'],
+                                    self.criteria.md_rows())
+            text += '\nSQUID:\n'
+        return text + '\n```\n{}\n```\n'.format(' '.join(self.criteria.to_squid().split()))
+
+
 class RawCriteria(TagCriteria):
     """
     A criteria the console builder can't show (made by another tool): kept
@@ -891,6 +996,13 @@ class RawCriteria(TagCriteria):
         """
         return self.squid
 
+    def md_rows(self):
+        """
+        No rows: the console builder can't show this criteria (see
+        Tag.md_section()).
+        """
+        return []
+
 
 class TagList():
     """
@@ -900,15 +1012,17 @@ class TagList():
 
     NAMESPACE = 'mcafee-epo-policyassignmentrule'
 
-    def __init__(self, xml=None):
+    def __init__(self, xml=None, tags=None):
         """
         :param: xml: The XML of system.exportTag (bytes or text), or None for
                      an empty list.
+        :param: tags: Tag objects to add (e.g. epo.tags.list(), which gives
+                      the group paths and the numbers of systems).
         """
-        self.tags = []
+        self.tags = list(tags or [])
         if xml is not None:
             root = et.fromstring(xml if isinstance(xml, bytes) else xml.encode('utf-8'))
-            self.tags = [Tag.from_element(element) for element in root.findall('EPOTag')]
+            self.tags += [Tag.from_element(element) for element in root.findall('EPOTag')]
 
     def __repr__(self):
         """
@@ -941,3 +1055,42 @@ class TagList():
         for tag in self.tags:
             root.append(tag.to_element())
         return et.tostring(root, encoding='us-ascii', xml_declaration=True)
+
+    def to_markdown(self, title='Tags', author='', reviewers=None):
+        """
+        Returns a Markdown document of the tags, in the order of the Tag
+        Catalog (tag group, then name): a summary table, then one section per
+        tag with its notes, group, evaluation and criteria (see
+        Tag.md_section()).
+
+        Example: TagList(tags=epo.tags.list()).to_markdown() (group paths and
+        numbers of systems), or TagList(<system.exportTag XML>) without a
+        server (the group is then its name only).
+
+        >>> text = TagList(tags=[Tag('OFF', group='Policy Management')]).to_markdown()
+        >>> '| 1 | OFF | My Tags/Policy Management | Manual |  |' in text, '## 2. OFF' in text
+        (True, True)
+        """
+        from .policies import Policy, md_document
+        tags = sorted(self.tags, key=lambda tag: (tag.group.lower(), tag.name.lower()))
+        summary = Policy.md_table(
+            ['Tag', 'Tag group', 'Type', 'Systems with tag'],
+            [[tag.name, tag.md_group(), tag.md_type(),
+              '' if tag.assigned_systems is None else str(tag.assigned_systems)]
+             for tag in tags], numbered=True)
+        sections = [('Tags', summary)] + [(tag.name, tag.md_section()) for tag in tags]
+        manual = sum(1 for tag in tags if not tag.criteria)
+        return md_document(title, 'ePO - Tag Catalog', [
+            ['Tags', str(len(tags))], ['Manual tags', str(manual)],
+            ['Tags with criteria', str(len(tags) - manual)],
+            ['Evaluated on each agent-server communication',
+             str(sum(1 for tag in tags if tag.criteria and tag.evaluate_on_asci))]],
+            sections, author, reviewers)
+
+    def save_markdown(self, file_path, title='Tags', author='', reviewers=None):
+        """
+        Writes the Markdown document of the tags (see to_markdown()).
+        """
+        with open(file_path, 'w', encoding='utf-8') as output:
+            output.write(self.to_markdown(title, author, reviewers))
+        return True

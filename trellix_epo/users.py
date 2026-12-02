@@ -46,7 +46,7 @@ import xml.etree.ElementTree as et
 from xml.sax.saxutils import escape
 
 from .permissioncatalog import ROLES, SECTIONS
-from .policies import Policy
+from .policies import Policy, md_document
 
 # Authentication types (authType of core.listUsers) -> label.
 AUTH_TYPES = {'pwd': 'ePO password', 'ntlm': 'Windows', 'cert': 'Certificate',
@@ -461,8 +461,16 @@ class PermissionSet():
         | Queries and Reports | Use public groups. |  | `role:core.query.guest` |
         | nope | x |  | `role:nope.x` |
         """
-        lines = ['# ' + Policy.md_heading(self.name), '',
-                 '| Section | Permission | Details | Role |', '|---|---|---|---|']
+        return '# {}\n\n{}'.format(Policy.md_heading(self.name), self.md_rights())
+
+    def md_rights(self):
+        """
+        Returns the rights table of the set (see to_markdown()), "*None*"
+        for a set without rights.
+        """
+        if not self.roles:
+            return '*None*'
+        lines = ['| Section | Permission | Details | Role |', '|---|---|---|---|']
         for role in sorted(self.roles, key=Role.sort_key):
             head, tail = role.parts
             details = ', '.join(role.systems) if role.systems else role.parameters
@@ -573,19 +581,60 @@ class PermissionSetList():
         with open(file_path, 'rb') as source:
             return cls(source.read())
 
-    def to_markdown(self, title='Permission Sets'):
+    def to_markdown(self, title='Permission Sets', author='', reviewers=None, users=None):
         """
-        Returns the sets as Markdown: a summary table, then the roles of each
-        set.
+        Returns a Markdown document of the sets, as the other reports of the
+        library (properties, contents, numbered sections, document control):
+        a summary table, then one section per set (by name) with its rights
+        in the order of the console Permission Sets page.
+
+        Example: PermissionSetList(epo.permission_sets.export()).to_markdown(
+        users=epo.users.list(with_permission_sets=True)).
+
+        :param: users: The users with their permission sets (User objects of
+                       epo.users.list(with_permission_sets=True)), to list
+                       the users of each set and the administrators (who have
+                       every right without a set).
 
         >>> sets = PermissionSetList()
         >>> sets.add(PermissionSet('A', [Role('role:core.query.guest')]))
-        >>> print(sets.to_markdown().splitlines()[2:5])
-        ['| Permission Set | Roles |', '|---|---|', '| A | 1 |']
+        >>> text = sets.to_markdown(users=[User(1, 'admin', admin=True), User(2, 'bob')])
+        >>> '| 1 | A | 1 | None |' in text, '## 2. A' in text, '| Administrators | admin |' in text
+        (True, True, True)
         """
-        lines = ['# ' + Policy.md_heading(title), '', '| Permission Set | Roles |', '|---|---|']
-        for item in sorted(self.sets, key=lambda value: value.name.lower()):
-            lines.append('| {} | {} |'.format(Policy.md_escape(item.name), len(item.roles)))
-        for item in sorted(self.sets, key=lambda value: value.name.lower()):
-            lines += ['', item.to_markdown().replace('# ', '## ', 1)]
-        return '\n'.join(lines)
+        ordered = sorted(self.sets, key=lambda value: value.name.lower())
+        members = {}
+        for user in users or []:
+            for name in user.permission_sets or []:
+                members.setdefault(name, []).append(user.name)
+        headers = ['Permission Set', 'Rights'] + (['Users'] if users is not None else [])
+        summary = Policy.md_table(headers, [
+            [item.name, str(len(item.roles))] +
+            ([', '.join(sorted(members.get(item.name, []), key=str.lower)) or 'None']
+             if users is not None else []) for item in ordered], numbered=True)
+        sections = [('Permission Sets', summary)]
+        for item in ordered:
+            rows = [['Name', item.name], ['Rights', str(len(item.roles))]]
+            if users is not None:
+                rows.append(['Users', ', '.join(sorted(members.get(item.name, []),
+                                                       key=str.lower)) or 'None'])
+            sections.append((item.name, Policy.md_table(['Property', 'Value'], rows) + '\n' +
+                             item.md_rights() + '\n'))
+        properties = [['Permission sets', str(len(ordered))],
+                      ['Rights (distinct)', str(len({role.base_uri for item in ordered
+                                                     for role in item.roles}))]]
+        if users is not None:
+            admins = sorted((user.name for user in users if user.admin), key=str.lower)
+            properties += [['Users', str(len(users))],
+                           ['Administrators', ', '.join(admins) or 'None']]
+        return md_document(title, 'ePO - Permission Sets', properties, sections, author,
+                           reviewers)
+
+    def save_markdown(self, file_path, title='Permission Sets', author='', reviewers=None,
+                      users=None):
+        """
+        Writes the Markdown document of the sets (see to_markdown()).
+        """
+        with open(file_path, 'w', encoding='utf-8') as output:
+            output.write(self.to_markdown(title, author, reviewers, users))
+        return True

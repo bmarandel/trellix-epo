@@ -12,6 +12,7 @@ with Windows authentication, "Claude - Cert" with a certificate).
 
 import doctest
 import json
+import re
 from pathlib import Path
 import urllib.parse
 
@@ -226,8 +227,12 @@ def test_markdown():
     text = users_to_markdown(users)
     assert '| Claude - User | Claude Test | Windows (LAB\\\\claude) |  |  | Global Reviewer | ' \
            '192.168.100.0/24 |' in text
-    report = PermissionSetList(EXPORT).to_markdown()
-    assert '| Global Reviewer | 44 |' in report and '## Global Reviewer' in report
+    report = PermissionSetList(EXPORT).to_markdown(users=users, author='Tester')
+    assert report.startswith('# Permission Sets\n\nePO - Permission Sets\n')
+    assert '| Permission sets | 8 |' in report and '| Administrators | admin, defaultDxlUser, ' in report
+    assert re.search(r'\| \d \| Global Reviewer \| 44 \| Claude - User \|', report)
+    assert re.search(r'## \d\. Global Reviewer', report) and '## 10. Document control' in report
+    assert '| Users | Claude - User |' in report
     assert '| System Tree access | Can access the following nodes and parts of the System Tree: | ' \
         '\\\\ | `role:epo.dir.access` |' in report
     assert '| Endpoint Security Firewall | View firewall settings |  | ' \

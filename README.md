@@ -69,6 +69,19 @@ The "Markdown report" column tells which policy types support the Markdown
 export (`to_markdown()` / `save_markdown()`): all of them, and the Solidcore
 Rule Groups too.
 
+The other ePO objects have a Markdown report too:
+
+| Domain | Markdown report |
+|---|---|
+| Tags | `TagList.to_markdown()` / `save_markdown()`: document with each tag's notes, group, evaluation and criteria as the console builder shows them (plus SQUID) |
+| Users and permission sets | `users_to_markdown()`, `PermissionSet.to_markdown()`, `PermissionSetList.to_markdown()` / `save_markdown()`: document with the rights of each set (console labels, in the console order) and, optionally, its users |
+| System Tree | `systems_to_markdown()`, `groups_to_markdown()` |
+| Policy Catalog and assignments | `policies_to_markdown()`, `assignments_to_markdown()`, `applied_to_markdown()`, `AssignmentRuleList.to_markdown()` |
+| Tasks | `ClientTaskList.to_markdown()`, `server_tasks_to_markdown()`, `task_log_to_markdown()` |
+| Events and audit log | `threat_events_to_markdown()`, `client_events_to_markdown()`, `solidcore_events_to_markdown()`, `audit_to_markdown()` |
+| Queries and reports | `rows_to_markdown()`, `saved_queries_to_markdown()`, `QueryDefinitionList.to_markdown()`, `ReportDefinitionList.to_markdown()` |
+| Server | `packages_to_markdown()`, `deployments_to_markdown()`, `agent_handlers_to_markdown()`, `mac_vendors_to_markdown()`, `brokers_to_markdown()`, `services_to_markdown()`, `issues_to_markdown()` |
+
 Trellix Agent policy coverage is complete - all 5 Trellix Agent policy types are implemented.
 
 Endpoint Security (ENS) policy coverage is complete - all 15 ENS policy types

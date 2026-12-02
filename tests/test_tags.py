@@ -253,3 +253,29 @@ def test_systems_operations():
     assert epo.tags.systems('OFF') == {'tagged': ['W10ENTB01'], 'excluded': []}
     with pytest.raises(ValueError):
         epo.tags.apply('Unknown', 'W10ENTB01')
+
+
+def test_markdown_report():
+    """Tag Catalog report: summary in the catalog order, one section per tag."""
+    tags = TagList(export())
+    text = tags.to_markdown(author='Tester')
+    assert text.startswith('# Tags\n\nePO - Tag Catalog\n')
+    assert '| Tags | 25 |' in text and '| Manual tags | 13 |' in text
+    # Catalog order: tag group, then name; one numbered section per tag.
+    assert text.index('| 1 | ') < text.index('My Tags/Policy Management')
+    assert text.count('\n## ') == 25 + 3   # Contents, Tags, Document control
+    console = tags.get('Claude - Tag Console 1').md_section()
+    assert '| OS Platform | or | Equals | Workstation |' in console
+    assert '| IP address |  | Matches subnet (CIDR format) | 192.168.100.0/24 |' in console
+    assert '| Evaluate each system against the tag\'s criteria | On each agent-server ' \
+           'communication |' in console
+    two = tags.get('Claude - Tag Console 2').criteria.md_rows()
+    assert ['Agent Properties: Product Version', '', 'Greater than or equals', '5.8.0'] in two
+    assert 'No criteria are selected' in tags.get('OFF').md_section()
+    raw = Tag('Raw', criteria=RawCriteria('( where ( eq A.B 1 ) )')).md_section()
+    assert 'not shown by the console criteria builder' in raw and '( where ( eq A.B 1 ) )' in raw
+    # Tags read from the server: group path and number of systems.
+    tag = Tag('Server', group='Policy Management/Servers')
+    tag.assigned_systems = 3
+    text = TagList(tags=[tag]).to_markdown()
+    assert '| 1 | Server | My Tags/Policy Management/Servers | Manual | 3 |' in text
