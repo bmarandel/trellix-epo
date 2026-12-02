@@ -39,7 +39,7 @@ ePO server and covers the other domains of the server.
 | ENS Threat Prevention | On-Access Scan | Full read/write | Yes |
 | ENS Threat Prevention | On-Demand Scan | Full read/write | Yes |
 | ENS Threat Prevention | Access Protection | Full read/write: rules (user-defined created/edited/removed, Trellix-defined Block/Report/executables/notes), subrules, exclusions | Yes |
-| ENS Threat Prevention | Exploit Prevention | Full read/write: signatures/expert rules, exclusions, Application Protection Rules (user-defined created/edited/removed, Trellix-defined status/inclusion/executables/notes) | Yes |
+| ENS Threat Prevention | Exploit Prevention | Full read/write: signatures/expert rules (Windows, and Linux/macOS since ENS 26.11), exclusions, Application Protection Rules (user-defined created/edited/removed, Trellix-defined status/inclusion/executables/notes) | Yes |
 | ENS Threat Prevention | Options | Full read/write | Yes |
 | ENS Adaptive Threat Protection | Options | Full read/write | Yes |
 | ENS Adaptive Threat Protection | Dynamic Application Containment | Full read/write: containment rules (Block/Report), exclusions | Yes |

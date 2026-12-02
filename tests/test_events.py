@@ -249,7 +249,12 @@ def test_threat_event_details():
     assert ATPEventDetails().reputation_label is None
     assert ENSEventDetails(direction=1).direction_label == 'Outgoing'
     assert set(ENSEventDetails.LABELS) == set(ENSEventDetails.COLUMNS) and \
-        len(ENSEventDetails.COLUMNS) == 69 and len(ATPEventDetails.COLUMNS) == 15
+        len(ENSEventDetails.COLUMNS) == 70 and len(ATPEventDetails.COLUMNS) == 15
+    # Detection Message (ENS 26.11): the console shows the text of its default key.
+    assert ENSEventDetails(detection_message='IDS_OAS_DEFAULT_THREAT_MESSAGE').value(
+        'detection_message') == 'Trellix Endpoint Security detected a threat.'
+    assert ENSEventDetails(detection_message='Custom').detection_message_label == 'Custom'
+    assert ENSEventDetails.from_row({'EPExtendedEvent.BladeName': 'x'}).detection_message is None
 
 
 def test_solidcore_events():
@@ -281,11 +286,11 @@ def test_solidcore_events():
 
 def test_ens_descriptions():
     # Descriptions of the lab (EPExtendedEvent.NaturalLangDescription), as the
-    # console formatter of ENS 26.8 shows them.
+    # console formatter of ENS 26.8 (unchanged in 26.11) shows them.
     from trellix_epo.events import ens_description, ENSEventDetails
     from trellix_epo.es import eventtexts
-    assert eventtexts.ENS_VERSION == '26.8.0.19750'
-    assert len(eventtexts.TEMPLATES) == 196 and len(eventtexts.TEXTS) == 296
+    assert eventtexts.ENS_VERSION == '26.11.0.21491'
+    assert len(eventtexts.TEMPLATES) == 196 and len(eventtexts.TEXTS) == 297
     stored = ('IDS_NATURAL_LANG_DESC_DETECTION_APSP_5|TargetPath=C:\\Users\\Demo\\Downloads|'
               'TargetName=WinSCP-6.3.6-Setup.exe|AnalyzerRuleName=IDS_AP_RULE_PREVENT_LAUNCHING_'
               'PROGRAMFILES|SourceFilePath=C:\\Program Files (x86)\\Microsoft\\Edge\\Application|'

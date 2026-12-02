@@ -906,7 +906,9 @@ class ENSEventDetails(_Row):
     'second_action_status': 'SecondActionStatus', 'topic': 'Topic',
     'attack_vector_type': 'AttackVectorType', 'access_requested': 'AccessRequested',
     'duration_before_detection': 'DurationBeforeDetection',
-    'natural_description': 'NaturalLangDescription', 'direction': 'Direction',}
+    'natural_description': 'NaturalLangDescription', 'direction': 'Direction',
+    # ENS 26.11 and later, on-prem only (absent before: None).
+    'detection_message': 'DetectionMessage',}
     DATES = ('analyzer_content_creation_date', 'source_modify_time', 'source_access_time',
              'source_create_time', 'target_modify_time', 'target_access_time',
              'target_create_time')
@@ -957,7 +959,8 @@ class ENSEventDetails(_Row):
     'second_action_status': 'Second Action Status', 'topic': 'Topic',
     'attack_vector_type': 'Attack Vector Type', 'access_requested': 'Access Requested',
     'duration_before_detection': 'Duration Before Detection (Days)',
-    'natural_description': 'Description', 'direction': 'Direction',}
+    'natural_description': 'Description', 'direction': 'Direction',
+    'detection_message': 'Detection Message',}
 
     def __repr__(self):
         """
@@ -979,6 +982,21 @@ class ENSEventDetails(_Row):
         """
         name = self.analyzer_rule_name
         return _ens_text(name.strip()) if name and name.strip().startswith('IDS_') else name
+
+    @property
+    def detection_message_label(self):
+        """
+        The Detection Message (ENS 26.11) as the console shows it: the text of
+        the key IDS_OAS_DEFAULT_THREAT_MESSAGE, else as stored.
+
+        >>> ENSEventDetails(detection_message='IDS_OAS_DEFAULT_THREAT_MESSAGE'
+        ...                 ).detection_message_label
+        'Trellix Endpoint Security detected a threat.'
+        """
+        message = self.detection_message
+        if message is not None and message.strip() == 'IDS_OAS_DEFAULT_THREAT_MESSAGE':
+            return _ens_text('IDS_OAS_DEFAULT_THREAT_MESSAGE')
+        return message
 
     @property
     def natural_description_label(self):

@@ -208,6 +208,9 @@ policy.set_signatures_block('3841', State.ENABLED)
 policy.set_signatures_report('3841', State.ENABLED)
 policy.signatures_add('Protect demo file', Severity.MEDIUM, State.DISABLED, State.ENABLED,
                       'Files', expert_rule_text, notes='Demo Expert Rule')
+# Threat Prevention 26.11 and later: Linux and macOS Expert Rules (Files, Processes)
+policy.signatures_add('Protect launch agents', Severity.HIGH, State.DISABLED, State.ENABLED,
+                      'Files', macos_rule_text, os='macOS')
 
 # The signatures of the console filter (Type, Severity, Status, Origin, OS), as text
 # for a terminal: tab-separated columns, header=True for the column names
@@ -237,7 +240,13 @@ checks its fields as the console does (at most 10 processes, SIDs, user and
 group names, hostnames, registry keys, IP addresses and ranges). The library
 writes the exclusions for the current clients and the down-level copies ePO
 keeps for older clients. An Expert Rule longer than 3072 characters is split
-over several settings, as the console does. For a Trellix-defined
+over several settings, as the console does. Each operating system has its
+own Expert Rules (Threat Prevention 26.11 and later for Linux and macOS):
+`os='Windows'` (default, all rule types, IDs 20000-29999), `'Linux'` (IDs
+60000-69999) or `'macOS'` (IDs 90000-99999), Files and Processes only for
+Linux and macOS (ranges of the 26.11 console); `signatures_get()` gives the
+`os` of a rule. Threat Prevention 26.11 also adds the Mac exclusion type
+(`EPExclusion.mac()`, "Mac File - Process"). For a Trellix-defined
 Application Protection Rule only the status, inclusion status, executables
 and notes can be changed, as in the console. See `examples/exploit_prevention.py`.
 

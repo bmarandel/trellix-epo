@@ -173,12 +173,12 @@ def test_ep_sections(ep_policy, capsys):
     text = ep_policy.to_markdown()
     assert capsys.readouterr().out == ''
     headings = [line for line in text.splitlines() if line.startswith('## ')]
-    assert headings == ['## Contents', '## 1. Exploit Prevention (Windows & Linux only)',
+    assert headings == ['## Contents', '## 1. Exploit Prevention',
                         '## 2. Generic Privilege Escalation Prevention (Windows only)',
                         '## 3. Windows Data Execution Prevention (Windows only)',
                         '## 4. Network Intrusion Prevention (Windows only)',
-                        '## 5. Exclusions (Windows & Linux only)',
-                        '## 6. Signatures (Windows & Linux only)',
+                        '## 5. Exclusions',
+                        '## 6. Signatures',
                         '## 7. Application Protection Rules (Windows only)',
                         '## 8. Document control']
     assert '| Enable Windows Data Execution Prevention | No |' in text
