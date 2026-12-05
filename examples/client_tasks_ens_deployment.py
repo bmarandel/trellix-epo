@@ -26,7 +26,7 @@ no longer in the repository.
 Run the script again after a new ENS version is checked in: the task of the
 same name is replaced with the new versions and keeps its id, its
 assignments and its schedules. That's why the default name has no version:
-with a version in the name (--name "Install ENS 26.8"), the next version
+with a version in the name (--name "Install ENS 26.11"), the next version
 gives a new task, to assign again.
 
 The task is checked against the server before the import (check_server():

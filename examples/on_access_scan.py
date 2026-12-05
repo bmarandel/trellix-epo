@@ -30,7 +30,7 @@ def main():
 
     print('Policy "{}" from server {}'.format(policy.get_name(), policy.get_epo_server()))
     print('  On-Access Scan enabled: {}'.format(policy.on_access_scan))
-    print('  McAfee GTI level: {}'.format(policy.gti_level))
+    print('  Trellix GTI level: {}'.format(policy.gti_level))
 
     # Raise GTI sensitivity, as an example edit.
     policy.gti_level = Gti.HIGH
