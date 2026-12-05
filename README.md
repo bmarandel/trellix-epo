@@ -125,6 +125,8 @@ print(policies.list())
 # Extract one policy and wrap it for editing
 policy_xml = policies.get_policy('General', 'My Custom Policy')
 policy = TAPolicyGeneral(policy_xml)
+# or let the export pick the class of the policy type (POLICY_CLASSES)
+policy = policies.policy_object('My Custom Policy', 'General')
 print(policy)                   # <TAPolicyGeneral 'My Custom Policy'>
 policy.get_info()               # name, product, category, typeid, server (+ counts)
 
@@ -183,6 +185,19 @@ or Web API command it maps to.
 Python 3.8 or later.
 
 ## History
+
+### 2.4.0 - 2026-12-05
+
+- `Policies.policy_object(name, type_id)` and
+  `epo.policies.policy_object(product_id, name, type_id)`: one policy of an
+  export as its trellix_epo object (`ESTPPolicyOnAccessScan`...), from the
+  map `POLICY_CLASSES` (module `policyclasses`, used by
+  `examples/policy_documentation.py`).
+- Saved queries: a name given without the trailing blanks of a default query
+  name ("Endpoint Security: Client Interface Logon Audit Log   ") still
+  finds it.
+- `rows_to_markdown()` without rows nor columns: "*No rows.*" instead of an
+  empty table.
 
 ### 2.3.0 - 2026-12-02
 
