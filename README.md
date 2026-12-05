@@ -1,7 +1,7 @@
 # Trellix ePolicy Orchestrator Python Library (trellix-epo)
 
 ![PyPI](https://img.shields.io/pypi/v/trellix-epo)
-![Python](https://img.shields.io/badge/python-3.8%2B-blue)
+![Python](https://img.shields.io/badge/python-3.12%2B-blue)
 ![Status](https://img.shields.io/badge/status-stable-brightgreen)
 ![License](https://img.shields.io/github/license/bmarandel/trellix-epo)
 ![Top language](https://img.shields.io/github/languages/top/bmarandel/trellix-epo)
@@ -182,9 +182,14 @@ or Web API command it maps to.
 
 ## Requirements
 
-Python 3.8 or later.
+Python 3.12 or later.
 
 ## History
+
+### Unreleased
+
+- Python 3.12 or later (was 3.8, no longer tested): tests run with 3.12
+  and 3.14.
 
 ### 2.4.0 - 2026-12-05
 
