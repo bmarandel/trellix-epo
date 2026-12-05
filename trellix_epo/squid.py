@@ -777,6 +777,9 @@ def rows_to_md_table(rows, labels=None):
     | 5 | SRV01 |
     """
     columns = list(rows[0]) if rows else list(labels or [])
+    if not columns:
+        # No row and no known column: a table without header would be "|  |".
+        return '*No rows.*'
     labels = labels or {}
     lines = ['| ' + ' | '.join(Policy.md_escape(labels.get(column, column))
                                for column in columns) + ' |',

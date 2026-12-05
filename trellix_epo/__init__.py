@@ -18,7 +18,7 @@ __all__ = ["constants", "policies", "validators", "ta", "es", "sc", "sir", "edrf
            "eposervertasks", "squid", "epoqueries", "querydefinitions", "reportdefinitions", "users",
            "epousers", "events", "epoevents", "server", "eposerver", "deployments",
            "epodeployments", "dxl", "epodxl", "tie", "epotie",
-           "eposolidcore", "issues", "epoissues"]
+           "eposolidcore", "issues", "epoissues", "policyclasses"]
 
 from .constants import State, Priority, Gti, OASState, Severity, Language, SCException, SCReputation
 from .policies import Policies, Policy
@@ -92,3 +92,5 @@ from .dxl import (DXLBroker, DXLService, DXLClientStatus, brokers_to_markdown,
                   services_to_markdown)
 from .tie import FileReputation, CertReputation, TRUST_LEVELS, HEALTH_STATES
 from .issues import Issue, IssueActivity, issues_to_markdown
+# After the policy classes: the map imports them from the package.
+from .policyclasses import POLICY_CLASSES, policy_object

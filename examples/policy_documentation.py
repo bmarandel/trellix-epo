@@ -25,79 +25,26 @@ import os
 import re
 import sys
 
-from trellix_epo import (ESTPPolicies, ESFWPolicies, ESTPPolicyOnAccessScan,
-                                 ESTPPolicyOnDemandScan, ESTPPolicyExploitPrevention,
-                                 ESTPPolicyOptions, ESTPPolicyAccessProtection, ESFWPolicyRules,
-                                 ESFWPolicyOptions, TAPolicies, TAPolicyGeneral,
-                                 TAPolicyRepository, TAPolicyTroubleshooting,
-                                 TAPolicyCustomProps, TAPolicyTelemetry,
-                                 ESSPPolicies, ESSPPolicyICAP, ESSPPolicyNetApp, SCPolicies,
-                                 SCGENPolicyConfiguration, SCGENPolicyExceptionRules,
-                                 SCAWLPolicyOptions, SCAWLPolicyRules, SCCCPolicyRules,
-                                 SCFIMPolicyRules, ESATPPolicies, ESATPPolicyOptions,
-                                 ESATPPolicyDAC, ESWCPolicies, ESWCPolicyOptions,
-                                 ESWCPolicyMessaging, ESWCPolicyBlockAllowList,
-                                 ESWCPolicyContentActions, ESWCPolicyBrowserControl,
-                                 SIRPolicies, SIRPolicyCollectData, SIRPolicySetRegistry,
-                                 ESCommonPolicies, ESCommonPolicyOptions, EDRFPolicies,
-                                 EDRFPolicyGeneral, EDRFPolicyStreaming, EDRFPolicyDetection,
-                                 EDRFPolicyInvestigation, EDRFPolicyRemediation)
+from trellix_epo import (ESTPPolicies, ESFWPolicies, TAPolicies, ESSPPolicies, ESCommonPolicies,
+                         ESATPPolicies, ESWCPolicies, SIRPolicies, EDRFPolicies, SCPolicies,
+                         POLICY_CLASSES)
 
-# Policy types with a Markdown export, per product of the export.
+# Export class of each product of the export (featureid of the policies);
+# POLICY_CLASSES gives the policy types with a Markdown export.
 PRODUCTS = {
-    'ENDP_AM_1000': (ESTPPolicies, {
-        'EAM_General_Policies': ESTPPolicyOnAccessScan,
-        'EAM_OnDemandScan_Policies': ESTPPolicyOnDemandScan,
-        'EAM_BufferOverflow_Policies': ESTPPolicyExploitPrevention,
-        'EAM_CommonScan_Policies': ESTPPolicyOptions,
-        'EAM_BehaviorBlock_Policies': ESTPPolicyAccessProtection}),
-    'ENDP_FW_META_FW': (ESFWPolicies, {
-        'FireCore_FW_Rules': ESFWPolicyRules,
-        'FW_StatusMode': ESFWPolicyOptions}),
-    'EPOAGENTMETA': (TAPolicies, {
-        'General': TAPolicyGeneral,
-        'Repository': TAPolicyRepository,
-        'Troubleshooting': TAPolicyTroubleshooting,
-        'CustomProps': TAPolicyCustomProps,
-        'Telemetry': TAPolicyTelemetry}),
-    'VSESTOMD1300': (ESSPPolicies, {
-        'VSES1000_Icap_Policies': ESSPPolicyICAP,
-        'VSES1000_Netapp_Policies': ESSPPolicyNetApp}),
-    'ENDP_GS_1000': (ESCommonPolicies, {
-        'EGS_Product_Configuration_Policies': ESCommonPolicyOptions}),
-    'TIEClientMETA': (ESATPPolicies, {
-        'General': ESATPPolicyOptions,
-        'TIE_DynamicApplicationContainment_Policies': ESATPPolicyDAC}),
-    'ENDP_WP_1000': (ESWCPolicies, {
-        'EWC_General': ESWCPolicyOptions,
-        'EWC_EnforcementMessaging': ESWCPolicyMessaging,
-        'EWC_BlockAndAllowList': ESWCPolicyBlockAllowList,
-        'EWC_ContentFiltering': ESWCPolicyContentActions,
-        'EWC_BrowserControl': ESWCPolicyBrowserControl}),
+    'ENDP_AM_1000': ESTPPolicies,
+    'ENDP_FW_META_FW': ESFWPolicies,
+    'EPOAGENTMETA': TAPolicies,
+    'VSESTOMD1300': ESSPPolicies,
+    'ENDP_GS_1000': ESCommonPolicies,
+    'TIEClientMETA': ESATPPolicies,
+    'ENDP_WP_1000': ESWCPolicies,
     # SIR policy types are the feature IDs (both categories have the typeid "General").
-    'SIR': (SIRPolicies, {
-        SIRPolicies.COLLECT_DATA: SIRPolicyCollectData,
-        SIRPolicies.SET_REGISTRY: SIRPolicySetRegistry}),
+    'SIR': SIRPolicies,
     # Trellix EDR with Forensics (the Protection policies are skipped).
-    'XCLIENT_META': (EDRFPolicies, {
-        EDRFPolicies.GENERAL: EDRFPolicyGeneral,
-        EDRFPolicies.STREAMING: EDRFPolicyStreaming,
-        EDRFPolicies.DETECTION: EDRFPolicyDetection,
-        EDRFPolicies.INVESTIGATION: EDRFPolicyInvestigation,
-        EDRFPolicies.REMEDIATION: EDRFPolicyRemediation}),
+    'XCLIENT_META': EDRFPolicies,
     # Solidcore exports hold several features (SCOR_GEN, SCOR_AWL, SCOR_CC, SCOR_FIM).
-    'SCOR': (SCPolicies, {
-        'Lockdown Rules': SCGENPolicyConfiguration,
-        'Attr Rules (Windows)': SCGENPolicyExceptionRules,
-        'Attr Rules (Unix)': SCGENPolicyExceptionRules,
-        'AWL Options (Windows)': SCAWLPolicyOptions,
-        'AWL Options (Unix)': SCAWLPolicyOptions,
-        'AWL Rules (Windows)': SCAWLPolicyRules,
-        'AWL Rules (Unix)': SCAWLPolicyRules,
-        'CC Rules (Windows)': SCCCPolicyRules,
-        'CC Rules (Unix)': SCCCPolicyRules,
-        'Mon Rules (Windows)': SCFIMPolicyRules,
-        'Mon Rules (Unix)': SCFIMPolicyRules}),
+    'SCOR': SCPolicies,
 }
 
 
@@ -125,7 +72,8 @@ def main():
               'Trellix EDR with Forensics export.'
               .format(product), file=sys.stderr)
         return 1
-    container, classes = PRODUCTS[product]
+    container = PRODUCTS[product]
+    classes = POLICY_CLASSES[container]
     policies = container(xml_data)
 
     for item in policies.list():

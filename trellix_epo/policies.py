@@ -184,6 +184,24 @@ class Policies(XmlObject):
         sorted_list = sorted(full_list, key=lambda x: (x['typeid'], x['name']))
         return sorted_list
 
+    def policy_object(self, name, type_id=None):
+        """
+        Returns one policy of the export as its trellix_epo object (e.g. an
+        ESTPPolicyOnAccessScan for an EAM_General_Policies policy of an
+        ESTPPolicies export), or raises ValueError: unknown name, name used
+        by several types without type_id ("My Default"), or a type the
+        library has no class for (policyclasses.POLICY_CLASSES).
+
+        Example: epo.policies.export('ENDP_AM_1000').policy_object('Servers',
+        'EAM_General_Policies').to_markdown().
+
+        :param: name: The policy name (case sensitive, as in the console).
+        :param: type_id: The type of the policy (typeid of the export; the
+                         feature id for System Information Reporter).
+        """
+        from .policyclasses import policy_object
+        return policy_object(self, name, type_id)
+
     def get_policy(self, type_id, name):
         """
         Returns a Policy content of a policy (name) for a specific type (type_id).

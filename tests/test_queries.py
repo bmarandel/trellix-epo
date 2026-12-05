@@ -171,7 +171,7 @@ def test_databases_and_markdown():
     text = saved_queries_to_markdown(queries)
     assert text.count('\n') == 3 + 361
     assert '| Agent Management | Inactive Agents | 41 | EPOLeafNode |' in text
-    assert rows_to_markdown([], title='Empty').endswith('|---|')
+    assert rows_to_markdown([], title='Empty').endswith('*No rows.*')
 
 
 def test_run_report():
@@ -432,3 +432,11 @@ def test_iter_rows():
     assert list(epo.queries.iter_rows(Query('EPOComputerProperties').select('OSType'),
                                       key='ParentID')) == []
     assert epo.requests[1][1]['order'] == '(order (asc EPOComputerProperties.ParentID))'
+
+
+def test_saved_query_name_with_trailing_blanks():
+    # The server keeps blanks at the end of some default query names
+    # (checked on the lab 2026-12-02): the name without them finds the query.
+    name = 'Endpoint Security: Client Interface Logon Audit Log'
+    found = FakeServer(ok(SAVED)).queries.get(name)
+    assert found is not None and found.name.rstrip() == name and found.name != name

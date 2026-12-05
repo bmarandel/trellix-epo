@@ -130,8 +130,14 @@ class EPOQueries():
                        several groups have a query of that name.
         :raises: ValueError: Several queries of that name and no group.
         """
-        found = [item for item in self.list(group=group)
+        queries = self.list(group=group)
+        found = [item for item in queries
                  if (item.id == query if isinstance(query, int) else item.name == query)]
+        if not found and isinstance(query, str):
+            # Some default query names end with blanks on the server (e.g.
+            # "Endpoint Security: Client Interface Logon Audit Log   ", ePO 5.10
+            # Update 7): a name given without them still finds the query.
+            found = [item for item in queries if item.name.strip() == query.strip()]
         if len(found) > 1:
             raise ValueError('Several queries are named "{}" (groups: {}): give the group.'.format(
                 query, ', '.join(item.group for item in found)))

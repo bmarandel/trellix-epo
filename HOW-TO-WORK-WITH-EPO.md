@@ -51,6 +51,8 @@ epo = EPOClient('https://epo.example.com:8443', 'admin', password)
 # back (ESTPPolicies for ENDP_AM_1000, SCPolicies for SOLIDCORE_META...)
 policies = epo.export_policies('ENDP_AM_1000')
 policy = ESTPPolicyOnAccessScan(policies.get_policy('EAM_General_Policies', 'My Default'))
+# the same, the class picked from the policy type
+policy = policies.policy_object('My Default', 'EAM_General_Policies')
 # ... edit it, then import it back (force=True replaces a policy with the same name)
 print(epo.import_policies(policies, force=True))
 

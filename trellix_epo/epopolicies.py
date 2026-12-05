@@ -159,6 +159,20 @@ class EPOPolicies():
         text = self.epo._text('policy.export', productId=product_id)
         return self.epo.PRODUCTS.get(product_id, Policies)(text.strip().encode('utf-8'))
 
+    def policy_object(self, product_id, name, type_id=None):
+        """
+        Returns one policy of a product as its trellix_epo object, read from
+        the product export (policy.export, the whole product: export once
+        and call Policies.policy_object() to read several policies).
+
+        Example: epo.policies.policy_object('ENDP_AM_1000', 'Servers',
+        'EAM_General_Policies').get_exclusion_list().
+
+        :raise: ValueError: Unknown policy, several types with the name
+                            (give the type_id), or no class for the type.
+        """
+        return self.export(product_id).policy_object(name, type_id)
+
     def import_policies(self, policies, force=False, file_name='policies.xml'):
         """
         Imports policies into ePO (policy.importPolicy) and returns the server
