@@ -132,3 +132,20 @@ def test_import_inventory():
             4, b'hello')
     with pytest.raises(ValueError, match='empty'):
         FakeServer().solidcore.import_inventory(4, b'')
+    # sadmin ls -rax on Linux (RHEL 9.6, 2026-12-06): an error, not an inventory.
+    error = (b'<?xml version="1.0" encoding="utf-8"?>\n<solidifier>\n<error>\n'
+             b'<error_code>22</error_code>\n<error_message>Invalid argument</error_message>\n'
+             b'<error_extra_info>Invalid option &quot;-r&quot;.^JPlease type &quot;sadmin help '
+             b'ls&quot; for help.</error_extra_info>\n</error>\n</solidifier>\n')
+    epo = FakeServer()
+    with pytest.raises(ValueError, match='error of sadmin.*Invalid argument Invalid option "-r". Please'):
+        epo.solidcore.import_inventory(4, error)
+    assert epo.requests == []
+
+
+def test_content_update():
+    epo = FakeServer(ok('true'))
+    assert epo.solidcore.content_update() is True
+    assert epo.requests[0][0] == 'scor.contentUpdate.command'
+    # Lab (2026-12-06): content 8450 already up to date, nothing applied.
+    assert FakeServer(ok('false')).solidcore.content_update() is False

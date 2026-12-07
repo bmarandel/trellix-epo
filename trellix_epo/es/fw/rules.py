@@ -1399,6 +1399,49 @@ class ESFWPolicyRules(Policy):
         self.load_policy()
         return True
 
+    def break_catalog_link(self, rule):
+        """
+        Gives a rule or a group (FWRule/FWGroup, name or GUID) new GUIDs, as
+        the console action "Break Catalog Inheritance", and returns it: same
+        content and place, new GUIDs for the rule, the rules of a group, the
+        networks, applications, executables and location.
+
+        A rule, network or application of a policy is linked to the Firewall
+        Catalog when its GUID is the GUID of a catalog item (the console
+        shows "View | Break Catalog Inheritance" and no Edit); a change of
+        the catalog item rewrites it in every policy holding this GUID
+        (FirewallCatalog updatePolicy, checked in the extension 26.11). The
+        export doesn't mark them (ViewOnly 0) and the Web API can't list the
+        catalog GUIDs: break the link of a catalog rule before changing it,
+        or the next change of the catalog item overwrites the change.
+
+        :raise: ValueError: Unknown rule, or a view only rule or group.
+        """
+        rules, _, sequences = self.__index()
+        found = self.get_rule(rule.id if isinstance(rule, FWRule) else rule)
+        if found is None:
+            raise ValueError('Rule not found: {}'.format(rule))
+        parent = self.__parent(sequences, found.id)
+        if self.__view_only(rules, parent) or self.__view_only(rules, found.id):
+            raise ValueError('A view only rule or group cannot be changed.')
+        position = self.__sequence(sequences, parent).index(found.id)
+        clone = copy.deepcopy(found)
+
+        def renew(item):
+            item.id = _new_guid()
+            for aggregate, _ in item.all_aggregates():
+                aggregate.id = _new_guid()
+                if hasattr(aggregate, 'remote_id'):
+                    aggregate.remote_id = None
+            for app in item.applications:
+                app.id = _new_guid()
+            for child in getattr(item, 'rules', []):
+                renew(child)
+        renew(clone)
+        self.remove_rule(found.id)
+        self.add_rule(clone, group=None if parent == 'root' else parent, position=position)
+        return self.get_rule(clone.id)
+
     def __get_connection_type(self, rul_seq):
         intf = self.rul[rul_seq].get('PhysicalMedium', 'All')
         if intf != 'All':

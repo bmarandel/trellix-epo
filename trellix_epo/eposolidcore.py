@@ -39,10 +39,19 @@ Server behaviours handled here (checked on ePO 5.10 Update 7, Solidcore
   (multipart "file") and the system id (systemUID); a bad XML answers OK
   {"text": "XML for inventory is malformed."}, an XML without item
   "success::::Inventory imported successfully."; the import runs as a
-  server task ("Import Inventory").
+  server task ("Import Inventory") and the inventory of the system is
+  updated about 20 seconds after the answer (checked on RHEL 9.6, 13520
+  files: 3 new files, Inventory Update Time of the system changed);
+- on Linux, `sadmin ls -rax` refuses "-r" and writes an XML <error>
+  (code 22) instead of the inventory: refused here before the import;
+  the Linux inventory is `sadmin ls -lax`;
+- scor.contentUpdate.command answers false when there is nothing to apply
+  (content already up to date: its server task ends Failed, "Unable to
+  process content package.").
 """
 
 import datetime
+import html
 import json
 import os
 import re
@@ -177,8 +186,9 @@ class EPOSolidcore():
 
         :param: system: The system (name, id or System).
         :param: inventory: The file of `sadmin ls -rax` on the endpoint
-                           (path or bytes).
+                           (`sadmin ls -lax` on Linux; path or bytes).
         :raise: EPOError: The server refused the file.
+        :raise: ValueError: The file is empty or is an error of sadmin.
         """
         content = inventory
         if not isinstance(inventory, (bytes, bytearray)):
@@ -186,6 +196,12 @@ class EPOSolidcore():
                 content = file.read()
         if not content:
             raise ValueError('The inventory file is empty.')
+        if b'<error>' in content and b'<list-solidified' not in content:
+            parts = (re.search(b'<' + tag + b'>(.*?)</' + tag + b'>', bytes(content), re.S)
+                     for tag in (b'error_message', b'error_extra_info'))
+            raise ValueError('The inventory file is an error of sadmin, not an inventory: {}'.format(
+                ' '.join(html.unescape(part.group(1).decode('utf-8', 'replace')).replace('^J', ' ')
+                         for part in parts if part)))
         system_id = next(iter(self.epo.systems._ids(system)))
         name = os.path.basename(inventory) if isinstance(inventory, str) else 'inventory.xml'
         answer = self.epo.call('scor.inventory.import', systemUID=str(system_id),
@@ -197,12 +213,19 @@ class EPOSolidcore():
 
     def content_update(self):
         """
-        Applies the latest Solidcore content on the server
-        (scor.contentUpdate.command: Trellix Rule Groups, GTI certificates,
-        policies refreshed) and returns the answer. Not run on the lab: it
-        changes the server content.
+        Applies the latest Solidcore content package of the Main Repository
+        on the server (scor.contentUpdate.command: Trellix Rule Groups, GTI
+        certificates, policies refreshed): True when a content was applied,
+        False when the server applied nothing.
+
+        The command runs the server task "Content update for Application
+        Control and Change Control" and answers false when there is nothing
+        to apply: on the lab, already up to date (content version 8450), the
+        task ends Failed with the messages "Current content version 8450
+        detected." then "Unable to process content package.".
         """
-        return self.epo.call('scor.contentUpdate.command')
+        answer = self.epo.call('scor.contentUpdate.command')
+        return answer is True or str(answer).strip().lower() == 'true'
 
 
 def _message(answer, results):

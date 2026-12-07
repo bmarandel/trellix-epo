@@ -176,8 +176,8 @@ def test_from_policy():
 
 def test_user_based_kept():
     """
-    A User Based rule (assignmentMethod other than 1, not testable on the
-    lab without LDAP) is written back unchanged.
+    A rule with another assignmentMethod and an unknown user expression is
+    written back unchanged.
     """
     text = FIXTURE.read_bytes().decode('utf-8').replace(
         'assignmentMethod="1" userExpression="( where ( hasTag tag_system &quot;EPO/OFF&quot; ) )"',
@@ -187,6 +187,38 @@ def test_user_based_kept():
     assert rules.get_xml_content() == text.encode('utf-8')
     with pytest.raises(ValueError):
         AssignmentRuleList('<other/>')
+
+
+def test_real_user_based_export():
+    """
+    assignment_rules_user_based.xml: console export of the lab with an
+    Active Directory (2026-12-07): a User Based rule saved in the wizard
+    (Web Control Block and Allow List, systems of Workstations\\Windows,
+    users member of an AD group) between two System Based rules; the ids are
+    not consecutive (1, 8, 9): they are written back as read.
+    """
+    expected = (Path(__file__).parent / 'fixtures' / 'assignment_rules_user_based.xml').read_bytes()
+    rules = AssignmentRuleList(expected)
+    assert [(rule.name, rule.user_based, rule.rule_id) for rule in rules] == [
+        ('Disable Endpoint Security', False, '1'), ('Claude - UBP Jedi', True, '8'),
+        ('OFF', False, '9')]
+    jedi = rules.get('Claude - UBP Jedi')
+    assert jedi.assignment_method == '4'
+    assert jedi.groups.paths == ['My Organization\\Workstations\\Windows']
+    assert jedi.user_expression() == \
+        '( where ( ubp_belongsToGroup ubp_usergroup "5:E8B0654A046BCF46A89B5215C11D924E" ) )'
+    assert [policy.key() for policy in jedi.policies] == [
+        ('ENDP_WP_1000', 'EWC_BlockAndAllowList', 'Claude - WC Jedi Block')]
+    assert len(rules.get('OFF').policies) == 10
+    assert rules.get_xml_content() == expected
+    rules.add(AssignmentRule('New', 'Workstations', [SIR]))
+    assert rules.get_xml_content_str().count('id="10"') == 1
+    lines = rules.to_markdown().splitlines()
+    assert lines[0] == '| Rule | Systems | Criteria | Policies |'
+    assert lines[3] == ('| Claude - UBP Jedi | My Organization\\Workstations\\Windows and subgroups '
+                        '| User is a member of group 5:E8B0654A046BCF46A89B5215C11D924E '
+                        '| Endpoint Security Web Control / Block and Allow List: '
+                        'Claude - WC Jedi Block |')
 
 
 class FakeEPO():

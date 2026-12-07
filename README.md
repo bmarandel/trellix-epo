@@ -188,8 +188,76 @@ Python 3.12 or later.
 
 ### Unreleased
 
-- Python 3.12 or later (was 3.8, no longer tested): tests run with 3.12
-  and 3.14.
+- **1827 tests, up from 1001 in 2.4.0**: 1270 tests (+269: a get/set round
+  trip of every setting of the On-Access Scan, On-Demand Scan, Agent General
+  and Agent Repository policies, tag and tag group operations, product
+  checks) and the 557 docstring examples, now run as tests. Code coverage
+  95 % (92 % in 2.4.0), every module 86 % or more. GitHub Actions run them
+  with Python 3.12 and 3.14 on every push.
+- Python 3.12 or later (was 3.8, no longer tested).
+- `epo.policies.assign()` documents the multi-slot cumulation: in a
+  multi-slot category (`MULTI_SLOT`, Solidcore Configuration (Client)
+  included) the server adds a slot next to the inherited policies instead
+  of replacing them; the rule wizard label and the server use the same flag.
+- Trellix Agent General: the setters of a setting stored in two sections
+  (SuperAgent, relay, wake-up call, reboot prompt, full properties...)
+  return True when one of the sections holds the setting (they returned
+  False when the console section was missing, the value being written).
+- Trellix Agent General: an empty SuperAgent repository path is the agent
+  default path, as in the console (`set_sa_repo_path_windows('')` writes
+  DEFAULT; `set_sa_repo_path_unix('')` keeps the empty field and writes
+  DEFAULT for the agent). Both were refused.
+- `epo.solidcore.import_inventory()` refuses a file that is an error of
+  sadmin instead of an inventory (`sadmin ls -rax` on Linux writes an XML
+  error that the server accepted; the Linux inventory is
+  `sadmin ls -lax`). Checked with a real Linux inventory (13520 files).
+- ENS Firewall Rules: `ESFWPolicyRules.break_catalog_link()` gives a rule
+  or a group new GUIDs (its rules, networks, applications too), as the
+  console "Break Catalog Inheritance": a policy item is linked to the
+  Firewall Catalog by its GUID, and a change of the catalog item rewrites
+  it in every policy holding this GUID.
+- Solidcore filters (Policy Discovery & Events, Inventory, Integrity
+  Monitor): `add_filter()` / `add_inventory_filter()` check the conditions
+  as the console 8.4.6: known condition and match, a value (the console
+  drops an empty condition), Event always "equals", and with "equals" a
+  valid path (File), registry key (Reg) or user (User).
+- Reports: the element constructors check the Report Builder values (text
+  alignment 0 Left / 1 Center / 2 Right, chart showElement chart / legend
+  / both, placement 0 to 3, font size 6 to 48), and the Markdown shows
+  their console labels.
+- `epo.solidcore.content_update()` returns True when a content was
+  applied, False when the server had nothing to apply (content already up
+  to date); checked on the lab.
+- `epo.server.sync_directory()` checked with an Active Directory: it
+  answers True once the groups are synchronized (systems added, one
+  subgroup per OU); the docstrings give the answers and the console page
+  that sets the synchronization (no Web API).
+- Policy Assignment Rules: checked with a real User Based rule (ePO with an
+  Active Directory). The rules read from an export keep their id, so the
+  file is written back byte for byte (the ids were renumbered from 1); the
+  Markdown column "Tags" becomes "Criteria" and shows the user criteria
+  of a User Based rule (`user_criteria_text()`: "User is a member of group
+  <LDAP server id>:<objectGUID>").
+- `epo.policies.assign(systems=...)`: in a multi-slot category, the
+  misleading "Unable to take action on the computer because it may not
+  exist" of the server for an existing system now says that the policy
+  already applies to it (reproduced on the lab with Solidcore rules
+  inherited from the group).
+- `epo.server`: the Support Center download and purge answers are
+  documented (checked on the lab); `update_crl()` stays not run.
+- `RepositoryList.is_empty()` was always true and `contain()` raised
+  ValueError for a missing site: fixed.
+
+**Security**
+- Report definitions Markdown (`ReportDefinition.to_markdown()`): the
+  alignment and the font size of a text element read from an export file
+  are escaped. The alignment label added in this version showed an unknown
+  value as read, so a crafted export file could put HTML, a remote image
+  (tracking pixel) or a link in the generated document; the font size was
+  written unescaped before too. Found by a security review before the
+  release.
+- GitHub Actions: a Security workflow (CodeQL `security-extended` and
+  pip-audit) runs on every push and weekly.
 
 ### 2.4.0 - 2026-12-05
 

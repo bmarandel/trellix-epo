@@ -7,7 +7,8 @@
 This module defines EPOTIE, the Threat Intelligence Exchange operations of
 EPOClient (epo.tie): set enterprise reputations of files and certificates,
 ask a GTI refresh of a file, set and read the System Health Indicator of
-systems (tie.* commands of the extension TIEServerMgmt 4.6.1.310).
+systems (tie.* commands of the extension TIEServerMgmt 4.6.1.310, checked
+again with TIE 5.0.0.4073).
 
     epo.tie.set_reputations([FileReputation(KNOWN_MALICIOUS, sha256='...',
                                             name='bad.exe', comment='IR 42')])
@@ -29,7 +30,14 @@ server down, and the System Health Indicator on a dummy system):
 - the four tie.remove*Reputations commands can't be used through the Web
   API: their parameter is a Java set ("Unable to convert String to
   required Set", JSON or hashes alike): not exposed here;
-- tie.refreshGtiReputation requires the MD5 of a file;
+- success with a TIE 5.0 server (2026-12-06): "Successfully set 1 file
+  reputations and 0 certificate reputations.Reputation for File name
+  'x.exe' set to 'Might be Trusted'." (a certificate unknown to TIE is
+  named 'Unknown'), read back at once in TieServerSchema.fileJoined /
+  file_rep_enterprise / certificate_rep_enterprise;
+- tie.refreshGtiReputation requires the MD5 of a file and answers
+  "Successfully refreshed 1 GTI file reputations and 0 GTI certificate
+  reputations.GTI Reputation for File '[md5: ...]' refreshed.";
 - tie.ioc.cmd.setIOCState stores any number (4 is shown as 'null') and
   answers "... for 0 systems" for unknown ids: the state and the count are
   checked here; deleting a system removes its state.

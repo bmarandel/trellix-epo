@@ -409,3 +409,38 @@ def test_rule_as_saved_by_the_console():
     text = policy.to_markdown()
     assert '**Transport protocol:** ICMP (Echo Request)' in text
     assert '**Remote networks:** Claude Local IP Net: Any local IP address' in text
+
+
+def test_break_catalog_link():
+    # "Allow loopback (localhost) traffic" is a Firewall Catalog rule: the
+    # console (26.11) offers "View | Break Catalog Inheritance", which keeps
+    # the rule and its place with new GUIDs (rule and its network).
+    policy = load('fw_console.xml')
+    root = [rule.id for rule in policy.get_rules()]
+    old = policy.get_rule('Allow loopback (localhost) traffic')
+    old_refs = [agg.id for agg, _ in old.all_aggregates()]
+    count = len(policy.root.findall('EPOPolicySettings'))
+    new = policy.break_catalog_link('Allow loopback (localhost) traffic')
+    assert new.id != old.id and new.name == old.name
+    assert [agg.id for agg, _ in new.all_aggregates()] and \
+        not set(agg.id for agg, _ in new.all_aggregates()) & set(old_refs)
+    assert [agg.name for agg, _ in new.all_aggregates()] == \
+        [agg.name for agg, _ in old.all_aggregates()]
+    assert sequence(policy, 'root') == [new.id if guid == old.id else guid for guid in root]
+    assert settings(policy, old.id) == (None, None)
+    assert len(policy.root.findall('EPOPolicySettings')) == count
+    names = set(ref.text for ref in policy.root.find('EPOPolicyObject').findall('PolicySettings'))
+    assert names == set(obj.get('name') for obj in policy.root.findall('EPOPolicySettings'))
+    for attr in ('action', 'direction', 'enabled', 'transport_protocol', 'local_ports',
+                 'remote_ports', 'network_protocols', 'connection_types'):
+        assert getattr(new, attr) == getattr(old, attr), attr
+    # A group: its rules get new GUIDs too.
+    group = policy.get_rule('Claude Group')
+    children = [rule.id for rule in group.rules]
+    broken = policy.break_catalog_link(group)
+    assert broken.id != group.id and len(broken.rules) == len(children)
+    assert not set(rule.id for rule in broken.rules) & set(children)
+    with pytest.raises(ValueError):
+        policy.break_catalog_link('Trellix core networking')
+    with pytest.raises(ValueError):
+        policy.break_catalog_link('unknown')

@@ -37,3 +37,5 @@ __pycache__/
 /publish
 # Private history of the work, next to TODO.md.
 /DONE.md
+/LAB-OBJECTS.md
+/MAINTENANCE.md

@@ -266,7 +266,10 @@ def first_expression(sexp):
     and the text after it ('' when the condition is well formed). Five
     default TIE queries of ePO 5.10 Update 7 ("Unsigned Unknown Files"...)
     end with an unbalanced remainder after their "( where ... )":
-    "gt fileJoined.ent_count 0  ) ) )".
+    "gt fileJoined.ent_count 0  ) ) )". The server ignores it too (checked
+    with TIE 5.0 on 2026-12-06: the saved queries count an unknown file
+    with Enterprise Count 0, and their condition text has no "Enterprise
+    Count").
 
     >>> first_expression('( where ( isBlank A.B ) ) gt A.C 0  ) ) )')
     ('( where ( isBlank A.B ) )', 'gt A.C 0  ) ) )')

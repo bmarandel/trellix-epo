@@ -255,6 +255,62 @@ def test_systems_operations():
         epo.tags.apply('Unknown', 'W10ENTB01')
 
 
+GROUPS_AFTER = GROUPS[:-1] + (', {"tagGroupId": 6, "groupName": "Claude B", '
+                               '"immediateParentId": 3}]')
+
+
+def test_group_create_and_rename():
+    epo = FakeServer({'ComputerMgmt.listAllTagGroups': ['OK:\r\n' + GROUPS] * 3 +
+                      ['OK:\r\n' + GROUPS_AFTER],
+                      'ComputerMgmt.createTagGroup': ['OK:\r\n6'],
+                      'ComputerMgmt.renameTagGroup': ['OK:\r\ntrue']})
+    # The existing parent is kept, the missing group is created under it.
+    group = epo.tags.groups.create('Policy Management/Claude B')
+    assert group['id'] == 6
+    assert ('ComputerMgmt.createTagGroup', {'param1': '3', 'param2': 'Claude B'}) in epo.requests
+    with pytest.raises(ValueError, match='comma'):
+        epo.tags.groups.rename('Policy Management/Claude B', 'B, C')
+    with pytest.raises(ValueError, match='not allowed'):
+        epo.tags.groups.rename('Policy Management/Claude B', 'B;C')
+    epo.tags.groups.rename('Policy Management/Claude B', 'Claude C')
+    assert epo.requests[-2] == ('ComputerMgmt.renameTagGroup',
+                                {'param1': '6', 'param2': 'Claude C'})
+    with pytest.raises(ValueError, match='Unknown tag group'):
+        epo.tags.groups.delete('No Such Group')
+    with pytest.raises(ValueError, match='required'):
+        epo.tags.groups.check_name(' ')
+
+
+def test_tag_operations():
+    epo = FakeServer({
+        'ComputerMgmt.listAllTagGroups': ['OK:\r\n' + GROUPS],
+        'system.findTag': ['OK:\r\n[{"tagId": 8, "tagName": "OFF", "tagNotes": ""}, '
+                           '{"tagId": 9, "tagName": "Low-Space", "tagNotes": ""}]'],
+        'ComputerMgmt.deleteTag': ['OK:\r\nDeleted'],
+        'ComputerMgmt.moveTagsToTagGroup': ['OK:\r\n{"message": "moved", "status": true}'],
+        'system.excludeTag': ['OK:\r\n2'], 'system.clearTag': ['OK:\r\n3']})
+    assert epo.tags.exists('off') and not epo.tags.exists('on')
+    with pytest.raises(ValueError, match='already exists'):
+        epo.tags.create(Tag('OFF'))
+    with pytest.raises(ValueError):
+        epo.tags.update(Tag('Claude - Unknown'))
+    with pytest.raises(ValueError, match='Unknown tag group'):
+        epo.tags.save(Tag('Claude - T', group='No Such Group'))
+    assert epo.tags.delete(['OFF', 'low-space'], force=True) == 'Deleted'
+    assert epo.requests[-1] == ('ComputerMgmt.deleteTag', {'param1': '8,9', 'forceDelete': 'Y'})
+    epo.tags.delete('OFF')
+    assert epo.requests[-1] == ('ComputerMgmt.deleteTag', {'param1': '8'})
+    assert epo.tags.move('OFF', 'Policy Management') == 'moved'
+    assert epo.requests[-1] == ('ComputerMgmt.moveTagsToTagGroup', {'param1': '8', 'param2': '3'})
+    with pytest.raises(ValueError, match='Unknown tag group'):
+        epo.tags.move('OFF', 'No Such Group')
+    assert epo.tags.exclude('OFF', ['W10ENTB01', 'W2022CORE']) == 2
+    assert epo.requests[-1] == ('system.excludeTag', {'names': 'W10ENTB01,W2022CORE',
+                                                      'tagID': '8'})
+    assert epo.tags.clear_all('W10ENTB01') == 3
+    assert epo.requests[-1] == ('system.clearTag', {'names': 'W10ENTB01', 'all': 'true'})
+
+
 def test_markdown_report():
     """Tag Catalog report: summary in the catalog order, one section per tag."""
     tags = TagList(export())

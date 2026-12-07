@@ -151,8 +151,11 @@ class RepositoryList():
     def is_empty(self):
         """
         Return True if the RepositoryList is empty.
+
+        >>> RepositoryList().is_empty(), RepositoryList([['Site', 'Enabled']]).is_empty()
+        (True, False)
         """
-        return self.repo_list.count(0) == 0
+        return len(self.repo_list) == 0
 
     def add(self, site_name, state='Disabled'):
         """
@@ -181,9 +184,11 @@ class RepositoryList():
     def contain(self, site_name):
         """
         Return True if the RepositoryList contains the site
+
+        >>> RepositoryList([['Site', 'Enabled']]).contain('Site'), RepositoryList().contain('Site')
+        (True, False)
         """
-        index = self.repo_index.index(site_name)
-        return index > -1
+        return site_name in self.repo_index
 
     def state(self, site_name):
         """

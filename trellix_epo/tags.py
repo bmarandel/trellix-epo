@@ -31,6 +31,7 @@ The property catalog and the console limits are in tagcatalog.
 """
 
 import datetime
+import difflib
 import ipaddress
 import re
 import xml.etree.ElementTree as et
@@ -138,8 +139,32 @@ class TagProperty():
             raise ValueError('"{}" is the label of {} properties, use the key or "<category>: {}": '
                              '{}, ...'.format(name, len(entries), name, entries[0][0]))
         if not entries:
-            raise ValueError('Unknown tag criteria property "{}".'.format(name))
+            close = cls.close_names(name)
+            raise ValueError('Unknown tag criteria property "{}"{}.'.format(
+                name, ' (close: {})'.format(', '.join(close)) if close else ''))
         return cls(*entries[0])
+
+    @staticmethod
+    def close_names(name, limit=5):
+        """
+        Returns the "<category>: <label>" names closest to an unknown name:
+        the ones holding most of its words, then the most alike.
+
+        >>> TagProperty.close_names('Laptop')
+        ['Computer Properties: Is Laptop']
+        >>> TagProperty.get('Agent Version')     # doctest: +ELLIPSIS
+        Traceback (most recent call last):
+        ValueError: Unknown tag criteria property "Agent Version" (close: Agent Properties: ...
+        """
+        words = [word for word in re.findall(r'\w+', name.lower()) if len(word) > 2]
+        scored = []
+        for entry in cat.PROPERTIES:
+            full = '{}: {}'.format(entry[2], entry[1])
+            found = sum(1 for word in words if word in full.lower())
+            if found:
+                ratio = difflib.SequenceMatcher(None, name.lower(), full.lower()).ratio()
+                scored.append((-found, -ratio, full))
+        return [full for _, _, full in sorted(scored)[:limit]]
 
     @classmethod
     def from_key(cls, key):

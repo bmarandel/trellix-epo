@@ -17,7 +17,8 @@ Control and Integrity Monitor classes) work for both policies and rule groups.
 
 import re
 
-from ..validators import check_length, is_sc_exclusion_value, is_sc_updater_name
+from ..validators import (check_length, is_sc_exclusion_value, is_sc_fim_user, is_sc_path,
+                          is_sc_registry_key, is_sc_updater_name)
 
 class SCRules():
     """
@@ -182,6 +183,52 @@ class SCRules():
                                'pattern': rule.get('pattern_{}'.format(index))})
             index += 1
         return conditions
+
+    # Conditions and match types of the Filters tabs of the console (Policy
+    # Discovery & Events and Integrity Monitor filters; Inventory filters).
+    FILTER_CONDITIONS = ('File', 'Event', 'Process', 'Reg', 'User')
+    FILTER_MATCHES = ('equals', 'begins', 'ends', 'contains', 'doesnt_contain')
+    INVENTORY_CONDITIONS = ('File', 'Type', 'app-name', 'app-version', 'vendor-name',
+                            'has-certificate')
+    INVENTORY_MATCHES = ('equals', 'begins', 'ends', 'contains')
+
+    def check_filter_conditions(self, conditions, inventory=False):
+        r"""
+        Raise ValueError if the console refuses the conditions of a filter
+        (scor.awl.filter.validateValueTextBox and its Inventory twin,
+        Solidcore 8.4.6): a value is checked only with the match "equals":
+        File as a path (is_sc_path), Reg as a registry key
+        (is_sc_registry_key), User as a user (is_sc_fim_user); Program, Event,
+        File type and the application conditions are free text. An Event is
+        always "equals" (the console disables the match). An empty value is
+        refused: the console drops the condition when it saves.
+
+        :param: conditions: (condition, match, pattern) tuples or dicts.
+        :param: inventory: True for an Inventory filter.
+        """
+        if not conditions:
+            raise ValueError('A filter needs at least one condition.')
+        os = 'UNIX' if self.is_unix() else 'WIN'
+        names = self.INVENTORY_CONDITIONS if inventory else self.FILTER_CONDITIONS
+        matches = self.INVENTORY_MATCHES if inventory else self.FILTER_MATCHES
+        checks = {'File': lambda value: is_sc_path(value, os), 'Reg': is_sc_registry_key,
+                  'User': lambda value: is_sc_fim_user(value, os)}
+        for condition in conditions:
+            if isinstance(condition, dict):
+                condition = (condition['condition'], condition['match'], condition['pattern'])
+            name, match, pattern = condition
+            if name not in names:
+                raise ValueError('Filter condition {!r}: one of {}.'.format(name, ', '.join(names)))
+            if match not in matches:
+                raise ValueError('Filter match {!r}: one of {}.'.format(match, ', '.join(matches)))
+            if name == 'Event' and match != 'equals':
+                raise ValueError('An Event condition is always "equals".')
+            if not str(pattern or '').strip():
+                raise ValueError('Filter condition {}: the value is required (the console '
+                                 'drops an empty condition).'.format(name))
+            if match == 'equals' and name in checks and not checks[name](pattern):
+                raise ValueError('Filter condition {} equals {!r}: refused by the console.'.format(
+                    name, pattern))
 
     @staticmethod
     def make_conditions(conditions):

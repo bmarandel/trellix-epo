@@ -37,5 +37,6 @@ include = ["trellix_epo*"]
 "trellix_epo.ta" = ["*.ca"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+addopts = "--doctest-modules"
+testpaths = ["tests", "trellix_epo"]
 pythonpath = ["."]

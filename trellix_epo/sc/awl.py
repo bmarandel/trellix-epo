@@ -963,6 +963,7 @@ class SCAWLRules(SCExclusionRules, SCUpdaterRules):
         :param: apply_to_events: "Apply rule to events also" checkbox.
         :return: The rule-uuid of the new filter.
         """
+        self.check_filter_conditions(conditions)
         rule_uuid = str(uuid.uuid4())
         rule = {'action': 'exclude', 'rule-uuid': rule_uuid}
         rule.update(self.make_conditions(conditions))
@@ -995,6 +996,7 @@ class SCAWLRules(SCExclusionRules, SCUpdaterRules):
 
         :return: The rule-uuid of the new filter.
         """
+        self.check_filter_conditions(conditions, inventory=True)
         rule_uuid = str(uuid.uuid4())
         rule = {'type': 'advanced-inv-exclusion', 'action': 'exclude', 'rule-uuid': rule_uuid}
         rule.update(self.make_conditions(conditions))

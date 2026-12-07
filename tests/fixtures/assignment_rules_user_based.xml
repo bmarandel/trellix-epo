@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<epo:EPOPolicyRuleSchema xmlns:epo="mcafee-epo-policyassignmentrule" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<EPOPolicyRule name="Disable Endpoint Security" id="1" systemExpression="( where ( descendsFrom ubp_system &quot;\\&quot; ) )" assignmentMethod="1" userExpression="( where ( hasTag tag_system &quot;EPO/OFF&quot; ) )" notes="">
+<EPOPolicyRuleAssignment policyname="Demo (OFF OAS)" typeid="EAM_General_Policies" featureid="ENDP_AM_1000" categoryid="EAM_General_Policies">
+</EPOPolicyRuleAssignment>
+</EPOPolicyRule>
+<EPOPolicyRule name="Claude - UBP Jedi" id="8" systemExpression="( where ( descendsFrom ubp_system &quot;\\Workstations\\Windows\\&quot; ) )" assignmentMethod="4" userExpression="( where ( ubp_belongsToGroup ubp_usergroup &quot;5:E8B0654A046BCF46A89B5215C11D924E&quot; ) )" notes="Claude test: Web Control blocks example.com for GG-Jedi users">
+<EPOPolicyRuleAssignment policyname="Claude - WC Jedi Block" typeid="EWC_BlockAndAllowList" featureid="ENDP_WP_1000" categoryid="EWC_BlockAndAllowList">
+</EPOPolicyRuleAssignment>
+</EPOPolicyRule>
+<EPOPolicyRule name="OFF" id="9" systemExpression="( where ( descendsFrom ubp_system &quot;\\&quot; ) )" assignmentMethod="1" userExpression="( where ( hasTag tag_system &quot;EPO/OFF&quot; ) )" notes="">
+<EPOPolicyRuleAssignment policyname="Demo (OFF OAS)" typeid="EAM_General_Policies" featureid="ENDP_AM_1000" categoryid="EAM_General_Policies">
+</EPOPolicyRuleAssignment>
+<EPOPolicyRuleAssignment policyname="Demo (OFF FW)" typeid="FW_StatusMode" featureid="ENDP_FW_META_FW" categoryid="FW_StatusMode">
+</EPOPolicyRuleAssignment>
+<EPOPolicyRuleAssignment policyname="Demo (OFF WC)" typeid="EWC_General" featureid="ENDP_WP_1000" categoryid="EWC_General">
+</EPOPolicyRuleAssignment>
+<EPOPolicyRuleAssignment policyname="Demo (OFF AC)" typeid="EAM_BehaviorBlock_Policies" featureid="ENDP_AM_1000" categoryid="EAM_BehaviorBlock_Policies">
+</EPOPolicyRuleAssignment>
+<EPOPolicyRuleAssignment policyname="Demo (OFF EP)" typeid="EAM_BufferOverflow_Policies" featureid="ENDP_AM_1000" categoryid="EAM_BufferOverflow_Policies">
+</EPOPolicyRuleAssignment>
+<EPOPolicyRuleAssignment policyname="Demo (OFF ATP)" typeid="General" featureid="TIEClientMETA" categoryid="General">
+</EPOPolicyRuleAssignment>
+<EPOPolicyRuleAssignment policyname="Demo (OFF Self-Protect)" typeid="EGS_Product_Configuration_Policies" featureid="ENDP_GS_1000" categoryid="EGS_Product_Configuration_Policies">
+</EPOPolicyRuleAssignment>
+<EPOPolicyRuleAssignment policyname="Demo (OFF Self-Protect)" typeid="General" featureid="EPOAGENTMETA" categoryid="General">
+</EPOPolicyRuleAssignment>
+<EPOPolicyRuleAssignment policyname="Demo (OFF Detect)" typeid="Detection" featureid="XCLIENT_META" categoryid="Detection">
+</EPOPolicyRuleAssignment>
+<EPOPolicyRuleAssignment policyname="Demo (OFF Stream)" typeid="Streaming" featureid="XCLIENT_META" categoryid="Streaming">
+</EPOPolicyRuleAssignment>
+</EPOPolicyRule>
+</epo:EPOPolicyRuleSchema>

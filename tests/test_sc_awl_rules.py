@@ -174,3 +174,32 @@ def test_execution_control(win_policy):
     with pytest.raises(ValueError):
         win_policy.add_execution_control_rule('x.exe', 'deny')
     assert win_policy.remove_execution_control_rules('cmd.exe') == 1
+
+
+def test_filter_conditions_as_the_console(win_policy, unix_policy):
+    # Solidcore 8.4.6 (scor.awl.filter.validateValueTextBox): a value is
+    # checked only with "equals" (File path, Registry key, User); Program,
+    # Event and the Inventory application conditions are free text; an
+    # empty value is dropped by the console when it saves.
+    win_policy.add_filter([('File', 'begins', 'C:\\Tools\\a*'), ('Process', 'equals', 'a*b?')])
+    win_policy.add_filter([('Reg', 'equals', 'HKEY_LOCAL_MACHINE\\Software\\Claude')])
+    win_policy.add_inventory_filter([('app-name', 'equals', 'any text *?'),
+                                     ('Type', 'equals', 'exe')])
+    unix_policy.add_filter([('File', 'equals', '/opt/claude/run.sh')])
+    for conditions in ([('File', 'equals', 'C:\\Tools\\a*.exe')],
+                       [('File', 'equals', 'relative\\a.exe')],
+                       [('Reg', 'equals', 'SOFTWARE\\Claude')],
+                       [('User', 'equals', 'a\\b\\c')],
+                       [('Event', 'contains', 'WRITE')],
+                       [('Process', 'equals', '  ')],
+                       [('Program', 'equals', 'a.exe')],
+                       [('File', 'matches', 'a')],
+                       []):
+        with pytest.raises(ValueError):
+            win_policy.add_filter(conditions)
+    with pytest.raises(ValueError):
+        win_policy.add_inventory_filter([('app-name', 'doesnt_contain', 'x')])
+    with pytest.raises(ValueError):
+        win_policy.add_inventory_filter([('Process', 'equals', 'a.exe')])
+    with pytest.raises(ValueError):
+        unix_policy.add_filter([('File', 'equals', 'C:\\Tools\\a.exe')])

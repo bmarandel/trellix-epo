@@ -27,12 +27,16 @@ written as a list of <entry> (a key, then its value):
   "queryChart:::EPOComputerProperties.OSType", kept as read; empty in the
   default reports);
 - an element (ReportElement) has a type (ReportElementType): staticText
-  (text, fontSize, align: 1 in the default reports, 0 set in the
-  console), queryChart or queryTable (Query = the whole <query> definition
-  embedded, see querydefinitions; queryName, the name of that query;
-  showElement: chart or both; showLabel: true or on, only in the default
-  reports; fontSize, placement; Database, the database of the query: name
-  ePO, missing on some elements), or pageBreak;
+  (text, fontSize, align: 0 Left, 1 Center - the default -, 2 Right),
+  queryChart or queryTable (Query = the whole <query> definition embedded,
+  see querydefinitions; queryName, the name of that query; showElement of
+  a chart: chart "Chart Image Only", legend "Legend Table Only", both
+  (any other value) "Both Chart Image and Legend Table"; placement of both:
+  0 side by side chart first, 1 side by side legend first, 2 chart above
+  the legend, 3 legend above the chart; showLabel: true or on, only in the
+  default reports; fontSize 6 to 48; Database, the database of the query:
+  name ePO, missing on some elements), or pageBreak (checked in the Report
+  Builder code, report extension 5.10.0.1698: StaticText, QueryChart);
 - a Grid lays out elements in columns (col, elements, colWidths, e.g. 0.5
   and 0.5 for two columns): in the default reports, a grid of one column
   holds one element; the console puts every element in a grid.
@@ -92,6 +96,27 @@ ELEMENT_TYPES = {
     QUERY_TABLE: 'Query table',
     PAGE_BREAK: 'Page break',
 }
+
+# Values of the Report Builder (report extension 5.10.0.1698): text
+# alignment (iText), what a chart shows, and where (both).
+ALIGNMENTS = {'0': 'Left', '1': 'Center', '2': 'Right'}
+SHOW_ELEMENTS = {'chart': 'Chart Image Only', 'legend': 'Legend Table Only',
+                 'both': 'Both Chart Image and Legend Table'}
+PLACEMENTS = {'0': 'Chart left of the legend', '1': 'Legend left of the chart',
+              '2': 'Chart above the legend', '3': 'Legend above the chart'}
+
+
+def _check_font_size(font_size):
+    """
+    Raise ValueError unless the font size is 6 to 48 (Report Builder).
+
+    >>> _check_font_size(5)
+    Traceback (most recent call last):
+    ...
+    ValueError: Font size: 6 to 48, not 5.
+    """
+    if not str(font_size).isdigit() or not 6 <= int(font_size) <= 48:
+        raise ValueError('Font size: 6 to 48, not {!r}.'.format(font_size))
 
 # XStream tag of the database of a query element.
 DATABASE_TAG = 'com.mcafee.orion.core.query.db.DatabaseServiceImpl_-1'
@@ -177,6 +202,10 @@ class ReportElement():
         >>> ReportElement.static_text('Summary - {datetime}').entries
         [('ReportElementType', 'staticText'), ('fontSize', '12'), ('text', 'Summary - {datetime}'), ('align', '1')]
         """
+        _check_font_size(font_size)
+        if str(align) not in ALIGNMENTS:
+            raise ValueError('Text alignment: 0 (Left), 1 (Center) or 2 (Right), not {!r}.'.format(
+                align))
         return cls(STATIC_TEXT, [(TYPE, STATIC_TEXT), ('fontSize', str(font_size)),
                                  ('text', text), ('align', str(align))])
 
@@ -193,7 +222,10 @@ class ReportElement():
         ['Query', 'Database', 'queryName', 'ReportElementType', 'fontSize', 'showElement', 'placement', 'showLabel']
 
         :param: query: The QueryDefinition, embedded in the report.
-        :param: show: chart or both (the chart and its table).
+        :param: show: chart (Chart Image Only), legend (Legend Table Only)
+                      or both (Both Chart Image and Legend Table).
+        :param: placement: of both: 0 side by side chart first, 1 side by
+                           side legend first, 2 chart above, 3 legend above.
         :param: database: The ReportDatabase (ePO when None).
         """
         return cls._query(QUERY_CHART, query, show, font_size, placement, database)
@@ -218,6 +250,11 @@ class ReportElement():
         'Q'
         """
         query.check()
+        _check_font_size(font_size)
+        if show not in SHOW_ELEMENTS:
+            raise ValueError('Show: {}, not {!r}.'.format(', '.join(SHOW_ELEMENTS), show))
+        if str(placement) not in PLACEMENTS:
+            raise ValueError('Placement: 0 to 3, not {!r}.'.format(placement))
         return cls(element_type, [(QUERY, query), (DATABASE, database or ReportDatabase()),
                                   (QUERY_NAME, query.name), (TYPE, element_type),
                                   ('fontSize', str(font_size)), ('showElement', show),
@@ -308,16 +345,25 @@ class ReportElement():
         element, content, display.
 
         >>> ReportElement.static_text('Title', font_size=14).md_rows('1')
-        [['1', 'Text (size 14)', 'Title', '']]
+        [['1', 'Text (size 14)', 'Title', 'Center']]
         """
         label = ELEMENT_TYPES.get(self.type or '', self.type)
         if self.type == STATIC_TEXT:
-            return [[number, '{} (size {})'.format(label, self.get('fontSize')),
-                     Policy.md_escape(self.get('text') or ''), '']]
+            # The values of a file are escaped: an unknown alignment or font
+            # size is shown as read, never as Markdown or HTML.
+            align = str(self.get('align') or '1')
+            return [[number, '{} (size {})'.format(label, Policy.md_escape(self.get('fontSize'))),
+                     Policy.md_escape(self.get('text') or ''),
+                     ALIGNMENTS.get(align, Policy.md_escape(align))]]
         if self.query is not None:
             query = self.query
             content = '{} ({}, {})'.format(query.name, query.target, query.display)
-            return [[number, label, Policy.md_escape(content), self.get('showElement') or '']]
+            show = self.get('showElement') or ''
+            if self.type == QUERY_CHART and show:
+                show = SHOW_ELEMENTS.get(show, SHOW_ELEMENTS['both'])
+                if show == SHOW_ELEMENTS['both']:
+                    show += ', ' + PLACEMENTS.get(self.get('placement') or '0', '').lower()
+            return [[number, label, Policy.md_escape(content), show]]
         return [[number, label, '', '']]
 
     def to_xml(self, writer, depth):

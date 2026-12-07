@@ -216,8 +216,8 @@ class TAPolicyGeneral(Policy):
         """
         Set state of Enable agent wake-up call support
         """
-        self.set_setting_value('HttpServerService', 'IsAgentPingEnabled', mode)
-        return self.set_setting_value('AgentListenServer', 'bEnableAgentPing', mode)
+        written = self.set_setting_value('HttpServerService', 'IsAgentPingEnabled', mode)
+        return self.set_setting_value('AgentListenServer', 'bEnableAgentPing', mode) or written
 
     agent_wakeup_call = property(get_agent_wakeup_call, set_agent_wakeup_call)
 
@@ -233,9 +233,9 @@ class TAPolicyGeneral(Policy):
         """
         Set state of Enable super agent wake-up call support
         """
-        self.set_setting_value('UdpService', 'IsEnabled', mode)
-        self.set_setting_value('UdpService', 'IsBroadcastPingEnabled', mode)
-        return self.set_setting_value('AgentListenServer', 'bEnableBroadcastPing', mode)
+        written = self.set_setting_value('UdpService', 'IsEnabled', mode)
+        written = self.set_setting_value('UdpService', 'IsBroadcastPingEnabled', mode) or written
+        return self.set_setting_value('AgentListenServer', 'bEnableBroadcastPing', mode) or written
 
     super_agent_wakeup_call = property(get_super_agent_wakeup_call,
                                        set_super_agent_wakeup_call)
@@ -252,8 +252,9 @@ class TAPolicyGeneral(Policy):
         """
         Set state of Accept connections only from the ePO server
         """
-        self.set_setting_value('HttpServerService', 'IsListenToEPOServerOnly', mode)
-        return self.set_setting_value('AgentListenServer', 'bListenToEPOServerOnly', mode)
+        written = self.set_setting_value('HttpServerService', 'IsListenToEPOServerOnly', mode)
+        return self.set_setting_value('AgentListenServer', 'bListenToEPOServerOnly', mode) \
+            or written
 
     listen_eposerver_only = property(get_listen_eposerver_only, set_listen_eposerver_only)
 
@@ -396,8 +397,8 @@ class TAPolicyGeneral(Policy):
         """
         Set state of Prompt user when a reboot is required
         """
-        self.set_setting_value('UpdaterService', 'EnableRebootUI', mode)
-        return self.set_setting_value('General', 'ShowRebootUI', mode)
+        written = self.set_setting_value('UpdaterService', 'EnableRebootUI', mode)
+        return self.set_setting_value('General', 'ShowRebootUI', mode) or written
 
     prompt_user_on_reboot = property(get_prompt_user_on_reboot, set_prompt_user_on_reboot)
 
@@ -498,8 +499,8 @@ class TAPolicyGeneral(Policy):
 
         Note: If unchecked retrieve only a subset of properties.
         """
-        self.set_setting_value('PropertyService', 'PropertyCollectFullProps', mode)
-        return self.set_setting_value('General', 'bCollectFullProps', mode)
+        written = self.set_setting_value('PropertyService', 'PropertyCollectFullProps', mode)
+        return self.set_setting_value('General', 'bCollectFullProps', mode) or written
 
     retrieve_full_props = property(get_retrieve_full_props, set_retrieve_full_props)
 
@@ -517,8 +518,8 @@ class TAPolicyGeneral(Policy):
         """
         Set state of Convert agents to SuperAgents
         """
-        self.set_setting_value('HttpServerService', 'IsSuperAgentEnabled', mode)
-        return self.set_setting_value('AgentListenServer', 'bEnableSuperAgent', mode)
+        written = self.set_setting_value('HttpServerService', 'IsSuperAgentEnabled', mode)
+        return self.set_setting_value('AgentListenServer', 'bEnableSuperAgent', mode) or written
 
     super_agent = property(get_super_agent, set_super_agent)
 
@@ -534,8 +535,9 @@ class TAPolicyGeneral(Policy):
         """
         Set state of Use systems running SuperAgents as distributed repositories
         """
-        self.set_setting_value('HttpServerService', 'IsSuperAgentRepositoryEnabled', mode)
-        return self.set_setting_value('AgentListenServer', 'bEnableSuperAgentRepository', mode)
+        written = self.set_setting_value('HttpServerService', 'IsSuperAgentRepositoryEnabled', mode)
+        return self.set_setting_value('AgentListenServer', 'bEnableSuperAgentRepository', mode) \
+            or written
 
     sa_repository = property(get_sa_repository, set_sa_repository)
 
@@ -550,10 +552,14 @@ class TAPolicyGeneral(Policy):
     def set_sa_repo_path_windows(self, path):
         """
         Set Repository path (Windows)
+
+        An empty path is the agent default path, as in the console: it shows
+        DEFAULT as an empty field and saves an empty field as DEFAULT.
         """
+        path = path or 'DEFAULT'
         check_repository_path('Repository path (Windows)', path)
-        self.set_setting_value('HttpServerService', 'VirtualDirectory', path)
-        return self.set_setting_value('AgentListenServer', 'VirtualDirectory', path)
+        written = self.set_setting_value('HttpServerService', 'VirtualDirectory', path)
+        return self.set_setting_value('AgentListenServer', 'VirtualDirectory', path) or written
 
     sa_repo_path_windows = property(get_sa_repo_path_windows, set_sa_repo_path_windows)
 
@@ -568,10 +574,14 @@ class TAPolicyGeneral(Policy):
     def set_sa_repo_path_unix(self, path):
         """
         Set Repository path (Unix)
+
+        An empty path is the agent default path, as in the console: it keeps
+        the empty field and writes DEFAULT in the HttpServerService section.
         """
-        check_repository_path('Repository path (Unix)', path, windows=False)
-        self.set_setting_value('HttpServerService', 'VirtualDirectoryUnix', path)
-        return self.set_setting_value('AgentListenServer', 'VirtualDirectoryUnix', path)
+        check_repository_path('Repository path (Unix)', path, windows=False, skip_empty=True)
+        written = self.set_setting_value('HttpServerService', 'VirtualDirectoryUnix',
+                                         path or 'DEFAULT')
+        return self.set_setting_value('AgentListenServer', 'VirtualDirectoryUnix', path) or written
 
     sa_repo_path_unix = property(get_sa_repo_path_unix, set_sa_repo_path_unix)
 
@@ -589,8 +599,8 @@ class TAPolicyGeneral(Policy):
 
         Note: Ensure one or more Repository is enabled.
         """
-        self.set_setting_value('HttpServerService', 'IsLazyCachingEnabled', mode)
-        return self.set_setting_value('AgentListenServer', 'bEnableLazyCaching', mode)
+        written = self.set_setting_value('HttpServerService', 'IsLazyCachingEnabled', mode)
+        return self.set_setting_value('AgentListenServer', 'bEnableLazyCaching', mode) or written
 
     sa_lazy_caching = property(get_sa_lazy_caching, set_sa_lazy_caching)
 
@@ -662,8 +672,8 @@ class TAPolicyGeneral(Policy):
         """
         Set state of Enable Relay Communication
         """
-        self.set_setting_value('RelayService', 'EnableClient', mode)
-        return self.set_setting_value('AgentListenServer', 'IsRelayClientEnabled', mode)
+        written = self.set_setting_value('RelayService', 'EnableClient', mode)
+        return self.set_setting_value('AgentListenServer', 'IsRelayClientEnabled', mode) or written
 
     relay_client = property(get_relay_client, set_relay_client)
 
@@ -721,8 +731,8 @@ class TAPolicyGeneral(Policy):
         """
         Set state of Enable RelayServer
         """
-        self.set_setting_value('RelayService', 'IsEnabled', mode)
-        return self.set_setting_value('AgentListenServer', 'bEnableRelayService', mode)
+        written = self.set_setting_value('RelayService', 'IsEnabled', mode)
+        return self.set_setting_value('AgentListenServer', 'bEnableRelayService', mode) or written
 
     relay_server = property(get_relay_server, set_relay_server)
 

@@ -41,13 +41,19 @@ Server behaviours handled here (checked on ePO 5.10 Update 7):
 - epo.syncDirectory and epo.entraid.syncDirectory require the sync points
   (group ids) although their help gives "All synchronized groups" by
   default: "Error, sync point list null"; a group without sync: "Error, no
-  sync points were found";
+  sync points were found"; with an Active Directory sync point (checked
+  on the lab with an AD, 2026-12-07) epo.syncDirectory answers true within a
+  second, the sync already done (systems added unmanaged, one subgroup per
+  OU with "Systems and container structure"; a second run adds nothing);
+  a list mixing synchronized and other groups answers true;
 - ldap.populateCache answers true, also for an unknown registered server;
+- SC.DownloadProductInfoCommand answers "Successfully downloaded latest
+  Product Information.", SC.PurgeCommand "Successfully executed the support
+  center purge task." (checked on the lab, 2026-12-07);
 - not run on the lab (they change it, or need what the lab hasn't):
-  SC.DownloadProductInfoCommand (downloads from the Internet),
-  SC.PurgeCommand (purges Support Center data), console.cert.updatecrl
-  (implemented by console.updateCRL, needs a CRL file), the directory
-  synchronizations with sync points (no Active Directory on the lab).
+  console.cert.updatecrl (implemented by console.updateCRL, needs a CRL
+  file and is only used by the certificate-based console logon), the Entra
+  ID synchronization (no Entra ID tenant).
 """
 
 import os
@@ -318,16 +324,21 @@ class EPOServer():
         """
         Synchronizes the System Tree groups that have a synchronization with
         Active Directory (epo.syncDirectory) or Entra ID
-        (epo.entraid.syncDirectory). Not run on the lab (no directory).
+        (epo.entraid.syncDirectory). The synchronization itself (container,
+        options) is set in the console, group > Group Details >
+        Synchronization type: the Web API can't set it.
 
         Example: epo.server.sync_directory(['Workstations']).
 
         :param: groups: The synchronization points: group paths, ids or Group
                         objects (required: the server refuses an empty list
                         although its help gives all the groups).
-        :param: entra_id: Use the Entra ID synchronization.
-        :raise: EPOError: "Error, no sync points were found" for groups
-                          without synchronization.
+        :param: entra_id: Use the Entra ID synchronization (not run on the
+                          lab).
+        :return: True (the server answers true once the groups are
+                 synchronized; also when only some of them are sync points).
+        :raise: EPOError: "Error, no sync points were found" when none of the
+                          groups has a synchronization.
         """
         items = [groups] if isinstance(groups, (str, int)) else list(groups)
         if not items:
@@ -347,14 +358,22 @@ class EPOServer():
     def download_support_center_product_info(self):
         """
         Downloads the product information of Support Center from the Trellix
-        servers into the ePO database (SC.DownloadProductInfoCommand). Not
-        run on the lab.
+        servers into the ePO database (SC.DownloadProductInfoCommand, the
+        hidden server task of the products epo and endpoint-security) and
+        returns the answer: "Successfully downloaded latest Product
+        Information." (checked on the lab, under a second; audit log
+        "Download Product Information Command").
         """
         return self.epo.call('SC.DownloadProductInfoCommand')
 
     def purge_support_center(self):
         """
-        Runs the Support Center purge (SC.PurgeCommand). Not run on the lab.
+        Runs the Support Center purge (SC.PurgeCommand) and returns the
+        answer: "Successfully executed the support center purge task."
+        (checked on the lab). It deletes the tagged bulletins older than 6
+        months, the untagged ones older than 3 months and the Health Check
+        results older than 1 month (audit log "Support Center Purge
+        Command"), not the product information.
         """
         return self.epo.call('SC.PurgeCommand')
 

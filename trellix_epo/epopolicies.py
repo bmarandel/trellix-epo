@@ -240,8 +240,12 @@ class EPOPolicies():
         """
         Assigns a policy to a group or to systems (policy.assignToGroup,
         policy.assignToSystem): the policy replaces the one of its category
-        (single-slot) or is added to them (multi-slot), and the inheritance
-        of the category is broken for the group or the systems.
+        (single-slot), and the inheritance of the category is broken for the
+        group or the systems. In a multi-slot category (PolicyRef.multi_slot:
+        Exploit Prevention, Solidcore rules and Configuration (Client)...)
+        the policy is added next to the policies there, inherited ones
+        included: both apply, and no Web API command removes one slot
+        (reset() removes them all; checked on ePO 5.10 Update 7).
 
         Example: epo.policies.assign('Demo (Ransomware)', group='Workstations',
         category='On-Access Scan').
@@ -254,7 +258,12 @@ class EPOPolicies():
                  of the systems.
         :raise: ValueError: Unknown policy, group or system; both or none of
                             group and systems.
-        :raise: EPOError: The policy is not assigned after the call.
+        :raise: EPOError: The policy is not assigned after the call; for
+                          systems, a system refused ("Unable to take action
+                          on the computer because it may not exist": in a
+                          multi-slot category, also the answer for a policy
+                          that already applies to the system, which the
+                          message then says).
         """
         if (group is None) == (systems is None):
             raise ValueError('Give a group or systems.')
@@ -273,9 +282,20 @@ class EPOPolicies():
                                'call.'.format(policy.name, target.path))
             return found
         ids = self.epo.systems._ids(systems)
-        return _statuses('policy.assignToSystem', self.epo.call(
-            'policy.assignToSystem', ids=self.epo.systems._ids_parameter(ids),
-            productId=policy.product_id, typeId=policy.type_number, objectId=policy.id), ids)
+        answer = self.epo.call('policy.assignToSystem', ids=self.epo.systems._ids_parameter(ids),
+                               productId=policy.product_id, typeId=policy.type_number,
+                               objectId=policy.id)
+        if policy.multi_slot and isinstance(answer, list):
+            # Multi-slot category: the server refuses a policy that already
+            # applies to the system (by inheritance too) with a misleading
+            # "may not exist" for a system that exists (checked on the lab).
+            for item in answer:
+                if item.get('status') == -1 and str(item.get('id', '-1')) != '-1':
+                    item['message'] = ('{} (misleading: the system exists; in a multi-slot '
+                                       'category this answer means that the policy already '
+                                       'applies to it, by inheritance for example)').format(
+                                           item.get('message'))
+        return _statuses('policy.assignToSystem', answer, ids)
 
     def reset(self, category, product_id=None, group=None, systems=None):
         """

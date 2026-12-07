@@ -98,8 +98,12 @@ CATEGORIES = {
 }
 
 # Policy categories (featureid, typeid) marked "(Multi-slot)" in the rule
-# wizard: a rule can assign several policies of these categories. The other
-# categories take one policy per rule.
+# wizard: a rule can assign several policies of these categories, and a
+# group or a system can have several of them on the server (an assignment
+# adds a slot next to the inherited ones). Both come from the same flag:
+# PolicyType.isSingleton() false (PolicyMgmt 5.10.0.4098: the rule wizard
+# label and AssignPolicyCommand -> assignPolicyToDirNodeNewSlot). The other
+# categories take one policy (a new assignment replaces it).
 MULTI_SLOT = frozenset([
     ('ENDP_AM_1000', 'EAM_BufferOverflow_Policies'),
     ('ENDP_WP_1000', 'EWC_BlockAndAllowList'),
@@ -248,10 +252,13 @@ class PolicyRef():
     def multi_slot(self):
         """
         True when a group or a system can have several policies of this
-        category (they add up; another assignment adds one, checked on ePO
-        5.10 Update 7 with Exploit Prevention).
+        category on the server (they add up; another assignment adds one,
+        checked on ePO 5.10 Update 7 with Exploit Prevention and Solidcore
+        Configuration (Client)): MULTI_SLOT.
 
         >>> PolicyRef(1, 'A', 'ENDP_AM_1000', 'ENDP_AM_1000', 29, 'Exploit Prevention').multi_slot
+        True
+        >>> PolicyRef(2, 'B', 'SOLIDCORE_META', 'SCOR_GEN', 0, 'Configuration (Client)').multi_slot
         True
         """
         return (self.feature_id, self.type_id) in MULTI_SLOT

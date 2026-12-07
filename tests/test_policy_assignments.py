@@ -202,6 +202,13 @@ def test_assign_to_systems():
                                      'message': 'Unable to take action on the computer'}])))
     with pytest.raises(EPOError, match='Unable to take action'):
         epo.policies.assign(policies()[354], systems=20)
+    # Multi-slot category (Exploit Prevention): the policy already applies to
+    # the existing system (lab, Solidcore rules on ubuntusrv01, 2026-12-07).
+    refused = ok(json.dumps([{'name': 'ubuntusrv01', 'id': '29', 'status': -1, 'message':
+                              'Unable to take action on the computer because it may not exist'}]))
+    epo = FakeServer(refused)
+    with pytest.raises(EPOError, match='misleading: the system exists'):
+        epo.policies.assign(policies()[63], systems=29)
     with pytest.raises(ValueError, match='Give a group or systems'):
         epo.policies.assign(policies()[354])
     with pytest.raises(ValueError, match='Give a group or systems'):

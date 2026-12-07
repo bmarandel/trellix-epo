@@ -621,7 +621,7 @@ class ESATPPolicyOptions(Policy):
         rules (ATP content CONTENT_VERSION): the policy only holds the rule
         group.
 
-        >>> ESATPPolicyOptions.md_rules('Medium').splitlines()[0][-38:]
+        >>> ESATPPolicyOptions.md_rules('Medium').splitlines()[0][-37:]
         '61 Enabled, 63 Evaluate, 24 Disabled.'
         """
         column = list(cls.RULE_GROUPS).index(posture)

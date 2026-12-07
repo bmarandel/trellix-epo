@@ -181,9 +181,9 @@ def test_markdown():
     text = ReportDefinitionList(EPO_SUMMARY).to_markdown()
     lines = text.splitlines()
     assert lines[:3] == ['# Reports', '', '## ePO Summary Report']
-    assert '| 1 | Text (size 14) | ePO Summary |  |' in lines
-    assert '| 2 | Query chart | Malware Detection History (EPOEvents, Single Line Chart) | chart |' \
-        in lines
+    assert '| 1 | Text (size 14) | ePO Summary | Center |' in lines
+    assert '| 2 | Query chart | Malware Detection History (EPOEvents, Single Line Chart) | ' \
+        'Chart Image Only |' in lines
     assert '### Queries of ePO Summary Report' in lines
     edr = ReportDefinitionList(EDR).to_markdown().splitlines()
     assert any(line.startswith('| 1.1 | Query chart | EDR Clients per Product Version') for line in edr)
@@ -201,3 +201,44 @@ def test_check_server():
         'will create "Inactive Agents (imported)".' in problems
     assert sum('(imported)' in problem for problem in problems) == 4
     assert ReportDatabase('TIE', 'TieServerSchema').key() == ('TIE', 'TieServerSchema')
+
+
+def test_element_values_as_the_report_builder():
+    # Report extension 5.10.0.1698 (StaticText, QueryChart): align 0-2 (iText
+    # Left, Center, Right), showElement chart / legend / both, placement 0-3
+    # (side by side or stacked, chart or legend first), font size 6 to 48.
+    query = QueryDefinition('Q', 'EPOLeafNode', ['NodeName'])
+    assert ReportElement.static_text('T', align=2).md_rows('1')[0][3] == 'Right'
+    assert ReportElement.query_chart(query, show='legend').md_rows('2')[0][3] == \
+        'Legend Table Only'
+    assert ReportElement.query_chart(query, placement=3).md_rows('3')[0][3] == \
+        'Both Chart Image and Legend Table, legend above the chart'
+    for call in (lambda: ReportElement.static_text('T', align=3),
+                 lambda: ReportElement.static_text('T', font_size=49),
+                 lambda: ReportElement.query_chart(query, show='table'),
+                 lambda: ReportElement.query_chart(query, placement=4),
+                 lambda: ReportElement.query_table(query, font_size=5)):
+        with pytest.raises(ValueError):
+            call()
+
+
+def test_markdown_escapes_the_values_of_a_file():
+    """
+    A crafted export file: the alignment and font size of a text element
+    are read as they are; the Markdown shows them escaped, never as HTML, a
+    remote image or a table separator.
+    """
+    reports = ReportDefinitionList()
+    report = ReportDefinition('R')
+    report.add(ReportElement.static_text("T"))
+    reports.add(report)
+    evil = '&lt;img src=https://attacker/p.gif&gt; ![x](https://attacker/t) | evil'
+    text = reports.get_xml_content_str().replace('<string>1</string>',
+                                                 '<string>{}</string>'.format(evil), 1)
+    assert evil in text
+    size = '<string>fontSize</string>\n                  <string>12</string>'
+    assert size in text
+    text = text.replace(size, size.replace('12', '![s](https://attacker/s)'), 1)
+    markdown = ReportDefinitionList(text).to_markdown()
+    assert '<img' not in markdown and '![x]' not in markdown and '![s]' not in markdown
+    assert '&lt;img src=https://attacker/p.gif&gt; !\\[x\\](https://attacker/t) \\| evil' in markdown

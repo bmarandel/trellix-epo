@@ -40,8 +40,9 @@ from .tags import squid_quote, squid_parse
 NAMESPACE = 'mcafee-epo-policyassignmentrule'
 
 # assignmentMethod of a System Based rule (radio "machine" of the console
-# wizard). User Based rules (radio "ubp") need an LDAP server registered in
-# ePO and are only kept as read (see AssignmentRule.user_based).
+# wizard). User Based rules (radio "ubp", assignmentMethod 4) need an LDAP
+# server registered in ePO and are kept as read (see AssignmentRule.user_based
+# and user_criteria_text()): checked with a real User Based rule export.
 SYSTEM_BASED = '1'
 
 # Console limits of the rule wizard (displayRuleDescription.do).
@@ -62,6 +63,30 @@ TAG_FAMILY = 'EPO'
 
 # Line end of the console export.
 _EOL = '\r\n'
+
+# User criteria of a User Based rule (userExpression, checked on ePO 5.10
+# Update 7 with an Active Directory): the group is written "<registered LDAP
+# server id>:<objectGUID in hexadecimal>", not by its name.
+USER_OPERATORS = {'ubp_belongsToGroup': 'User is a member of group',
+                  'ubp_doesNotBelongToGroup': 'User is not a member of group'}
+
+
+def user_criteria_text(expression):
+    """
+    Returns the user criteria of a User Based rule as the wizard summary
+    words them; the groups stay "<LDAP server id>:<objectGUID>" (the file
+    has no group name). An expression it can't read is returned as it is.
+
+    >>> user_criteria_text('( where ( ubp_belongsToGroup ubp_usergroup "5:E8B0654A" ) )')
+    'User is a member of group 5:E8B0654A'
+    >>> user_criteria_text('( where ( other x ) )')
+    '( where ( other x ) )'
+    """
+    found = re.fullmatch(r'\(\s*where\s*\(\s*(\w+)\s+ubp_usergroup\s+"([^"]*)"\s*\)\s*\)',
+                         expression.strip())
+    if found and found.group(1) in USER_OPERATORS:
+        return '{} {}'.format(USER_OPERATORS[found.group(1)], found.group(2))
+    return expression
 
 
 def _attr(value):
@@ -502,6 +527,9 @@ class AssignmentRule():
         self.assignment_method = SYSTEM_BASED
         self.raw_system_expression = None
         self.raw_user_expression = None
+        # The id read from an export, written back unchanged (the import
+        # doesn't use it).
+        self.rule_id = None
 
     def __repr__(self):
         """
@@ -638,6 +666,7 @@ class AssignmentRule():
         rule.assignment_method = method
         rule.raw_system_expression = raw_system
         rule.raw_user_expression = raw_user
+        rule.rule_id = element.get('id')
         return rule
 
 
@@ -714,13 +743,28 @@ class AssignmentRuleList():
     def get_xml_content_str(self):
         """
         Returns the file as the console exports it (text, CRLF line ends).
-        The rule ids are numbered from 1 (the import doesn't use them).
+        The rules read from an export keep their id; the new ones get the
+        next numbers (the import doesn't use the ids).
+
+        >>> rules = AssignmentRuleList()
+        >>> rules.add(AssignmentRule('A', 'Workstations', [('A', 'General', 'EPOAGENTMETA')]))
+        >>> rules.rules[0].rule_id = '8'
+        >>> rules.add(AssignmentRule('B', 'Workstations', [('B', 'General', 'EPOAGENTMETA')]))
+        >>> re.findall(r'id="(\\d+)"', rules.get_xml_content_str())
+        ['8', '9']
         """
         text = ('<?xml version="1.0" encoding="UTF-8"?>' + _EOL +
                 '<epo:EPOPolicyRuleSchema xmlns:epo="{}" '
                 'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'.format(NAMESPACE) + _EOL)
-        for index, rule in enumerate(self.rules, 1):
-            text += rule.to_xml(index)
+        used = [int(rule.rule_id) for rule in self.rules
+                if rule.rule_id is not None and str(rule.rule_id).isdigit()]
+        next_id = max(used, default=0) + 1
+        for rule in self.rules:
+            if rule.rule_id is not None and str(rule.rule_id).isdigit():
+                rule_id = rule.rule_id
+            else:
+                rule_id, next_id = next_id, next_id + 1
+            text += rule.to_xml(rule_id)
         return text + '</epo:EPOPolicyRuleSchema>'
 
     def get_xml_content(self):
@@ -790,12 +834,14 @@ class AssignmentRuleList():
     def to_markdown(self):
         """
         Returns the rules as a Markdown table (one line per rule; the
-        policies by product and category as the wizard shows them).
+        criteria are the tag criteria of a System Based rule and the user
+        criteria of a User Based rule; the policies by product and category
+        as the wizard shows them).
 
         >>> rules = AssignmentRuleList()
         >>> rules.add(AssignmentRule('R', 'Workstations', [('A', 'General', 'EPOAGENTMETA')], ['S']))
         >>> print(rules.to_markdown())   # doctest: +NORMALIZE_WHITESPACE
-        | Rule | Systems | Tags | Policies |
+        | Rule | Systems | Criteria | Policies |
         |---|---|---|---|
         | R | My Organization\\Workstations and subgroups | Has tag S | Trellix Agent / General: A |
         """
@@ -808,15 +854,19 @@ class AssignmentRuleList():
             """
             return text.replace('|', '\\|').replace('\n', ' ')
 
-        lines = ['| Rule | Systems | Tags | Policies |', '|---|---|---|---|']
+        lines = ['| Rule | Systems | Criteria | Policies |', '|---|---|---|---|']
         for rule in self.rules:
             if rule.raw_system_expression is not None:
                 systems = rule.raw_system_expression
             else:
                 systems = ' or '.join(rule.groups.paths) + (
                     ' and subgroups' if rule.groups.subgroups else '')
-            tags = rule.raw_user_expression if rule.raw_user_expression is not None \
-                else str(rule.tags)
+            if rule.raw_user_expression is None:
+                tags = str(rule.tags)
+            elif rule.user_based:
+                tags = user_criteria_text(rule.raw_user_expression)
+            else:
+                tags = rule.raw_user_expression
             policies = '<br>'.join('{} / {}: {}'.format(*(item.labels or item.category), item.name)
                                    for item in rule.policies)
             lines.append('| {} | {} | {} | {} |'.format(cell(rule.name), cell(systems),
