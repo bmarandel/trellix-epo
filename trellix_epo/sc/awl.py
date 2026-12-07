@@ -1144,7 +1144,7 @@ class SCAWLRules(SCExclusionRules, SCUpdaterRules):
                 import hashlib
                 body = ''.join(line for line in cert['pem'].splitlines() if '-----' not in line)
                 try:
-                    thumbprint = hashlib.sha1(base64.b64decode(body)).hexdigest()
+                    thumbprint = hashlib.sha1(base64.b64decode(body), usedforsecurity=False).hexdigest()
                 except Exception:
                     thumbprint = ''
                 decoded = ('SHA-1 ' + thumbprint, '', '')

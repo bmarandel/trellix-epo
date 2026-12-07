@@ -821,11 +821,13 @@ def is_ep_ip_list(text):
 # ------------------------------ ENS Web Control ------------------------------
 WC_MAX_IP_LIST_LENGTH = 16000   # characters of an Options IP list (refused from 16000)
 WC_SITE_FORBIDDEN = '* <>\\,'   # site pattern characters refused (comma: list separator)
-# Internal landmark DNS name (validateDomainName of the Options page).
-WC_DOMAIN_NAME = re.compile(r'^((([A-Z]|[a-z]){1}((([A-Z]|[a-z]|[0-9]|\-)+)?([A-Z]|[a-z]|[0-9]){1})?)'
-                            r'{1}|((([A-Z]|[a-z]){1}((([A-Z]|[a-z]|[0-9]|\-)+)?([A-Z]|[a-z]|[0-9])'
-                            r'{1})?){1}((\.){1}([A-Z]|[a-z]){1}((([A-Z]|[a-z]|[0-9]|\-)+)?([A-Z]|'
-                            r'[a-z]|[0-9]){1})?)+){1})$', re.IGNORECASE)
+# Internal landmark DNS name (validateDomainName of the Options page): labels
+# separated by dots, each one a letter, then letters, digits or hyphens, not
+# ending with a hyphen. Same names as the console expression (checked on
+# 200000 random values), written without its nested repetitions, which CodeQL
+# reports as a possible exponential backtracking (py/redos).
+WC_DOMAIN_NAME = re.compile(r'^[a-z](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z](?:[a-z0-9-]*[a-z0-9])?)*$',
+                            re.IGNORECASE)
 # parseUri 1.2.2 (Steven Levithan), used by the Web Reporter URL check.
 _PARSE_URI = re.compile(r'^(?:(?![^:@]+:[^:@/]*@)([^:/?#.]+):)?(?://)?((?:(([^:@]*)(?::([^:@]*))?)?@)?'
                         r'([^:/?#]*)(?::(\d*))?)(((/(?:[^?#](?![^?#/]*\.[^?#/.]+(?:[?#]|$)))*/?)?'

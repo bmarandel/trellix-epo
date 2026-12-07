@@ -94,6 +94,15 @@ def test_domain_rule(name, valid):
     assert is_wc_domain_name(name) is valid
 
 
+def test_domain_rule_no_backtracking():
+    # No nested repetition (CodeQL py/redos): long values answer at once.
+    import time
+    start = time.monotonic()
+    assert is_wc_domain_name('a' + '-a' * 5000 + '-') is False
+    assert is_wc_domain_name('a1' * 2000 + '.' + 'b' * 2000) is True
+    assert time.monotonic() - start < 1
+
+
 @pytest.mark.parametrize('url,valid', cases(URLS, URLS_LAB))
 def test_reporter_url_rule(url, valid):
     assert is_wc_reporter_url(url) is valid
