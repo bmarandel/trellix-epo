@@ -186,9 +186,9 @@ Python 3.12 or later.
 
 ## History
 
-### Unreleased
+### 2.5.0 - 2026-12-07
 
-- **1827 tests, up from 1001 in 2.4.0**: 1270 tests (+269: a get/set round
+- **1828 tests, up from 1001 in 2.4.0**: 1271 tests (+270: a get/set round
   trip of every setting of the On-Access Scan, On-Demand Scan, Agent General
   and Agent Repository policies, tag and tag group operations, product
   checks) and the 557 docstring examples, now run as tests. Code coverage
@@ -257,7 +257,9 @@ Python 3.12 or later.
   written unescaped before too. Found by a security review before the
   release.
 - GitHub Actions: a Security workflow (CodeQL `security-extended` and
-  pip-audit) runs on every push and weekly.
+  pip-audit) runs on every push and weekly. The Web Control domain name
+  check (`is_wc_domain_name`) is written without nested repetitions (same
+  names as the console expression; CodeQL reported a possible ReDoS).
 
 ### 2.4.0 - 2026-12-05
 
